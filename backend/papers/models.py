@@ -2,7 +2,7 @@ from django.db import models
 from django.contrib.auth.models import User
 
 class Paper(models.Model):
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='papers')
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='papers', null=True, blank=True)
     title = models.CharField(max_length=200)
     file = models.FileField(upload_to='papers/')
     subject = models.CharField(max_length=100)
