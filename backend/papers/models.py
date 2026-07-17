@@ -22,9 +22,15 @@ class Topic(models.Model):
 
 
 class Question(models.Model):
+    PART_CHOICES=[('A', 'Part A'), ('B', 'Part B')]
+    OPTION_CHOICES=[('a', 'a'), ('b', 'b')]
+   
     paper = models.ForeignKey(Paper, on_delete=models.CASCADE, related_name='questions')
     text = models.TextField()
     question_number = models.IntegerField()
+    part=models.CharField(max_length=1, choices=PART_CHOICES, blank=True)
+    option=models.CharField(max_length=1, choices=OPTION_CHOICES, blank=True, null=True)
+    marks=models.IntegerField(null=True, blank=True)
     difficulty = models.CharField(
         max_length=10,
         choices=[('EASY', 'Easy'), ('MEDIUM', 'Medium'), ('HARD', 'Hard')],
@@ -34,4 +40,5 @@ class Question(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return f"Q{self.question_number} - {self.paper.subject}"
+        opt=f"{self.option}" if self.option else ""
+        return f"Q{self.question_number}{opt} - {self.paper.subject}"

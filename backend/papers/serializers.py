@@ -4,7 +4,7 @@ from .models import Paper, Question, Topic
 class QuestionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Question
-        fields = ['id', 'text', 'question_number', 'difficulty', 'topic']
+        fields = ['id', 'text', 'question_number', 'part', 'option', 'marks', 'difficulty', 'topic']
 
 class PaperSerializer(serializers.ModelSerializer):
     questions = QuestionSerializer(many=True, read_only=True)
