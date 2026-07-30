@@ -1,3 +1,4 @@
+from .clustering import cluster_questions, get_top_terms_per_cluster
 from .extraction import extract_text_from_pdf, split_into_questions, clean_text
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
@@ -53,7 +54,47 @@ class PaperViewSet(viewsets.ModelViewSet):
 
         except Exception as e:
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        
+    @action(detail=False, methods=['get'])
+    def cluster_all_questions(self, request):
+        """
+        GET /api/papers/cluster_all_questions/
+        CLusters ALL  across ALL papers by topic similarity.
+        """
+        all_questions = Question.objects.all()
 
+        if not all_questions.exists():
+            return Response({'error': 'No questions available to cluster'}, status=400)
+        
+        questions_data = [{'id': q.id, 'text': q.text} for q in all_questions]
+
+        cluster_assignments = cluster_questions(questions_data)
+        cluster_terms = get_top_terms_per_cluster(questions_data, cluster_assignments)
+
+        clusters_output = {}
+        for assignment in cluster_assignments:
+            cluster_id = assignment['cluster']
+            question_obj = all_questions.get(id=assignment['id'])
+
+            if cluster_id not in clusters_output:
+                clusters_output[cluster_id] = {
+                    'cluster_id' : cluster_id,
+                    'top_terms': cluster_terms.get(cluster_id, []),
+                    'questions' : []
+                }
+
+            clusters_output[cluster_id]['questions'].append({
+                'id' : question_obj.id,
+                'text' : question_obj.text,
+                'paper' : question_obj.paper.subject,
+                'question_number' : question_obj.question_number
+            })
+
+        return Response({
+            'total_questions': len(questions_data),
+            'num_clusters': len(clusters_output),
+            'clusters': list(clusters_output.values())
+        })
 
 class QuestionViewSet(viewsets.ModelViewSet):
     queryset = Question.objects.all()

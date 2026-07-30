@@ -9,7 +9,8 @@ def clean_text(text):
     text = re.sub(r'\(\d+[×x]\d+=\d+\s*marks?\)', '', text, flags=re.IGNORECASE)
     text = re.sub(r'M\.?C\.?A\.?\s*DEGREE EXAMINATION.*?(?=\n|$)', '', text, flags=re.IGNORECASE)
     text = re.sub(r'First Semester', '', text, flags=re.IGNORECASE)
-    text = re.sub(r'(?:^|\n)\s*\d{8,}\s*(?=\n|$)', '', text)  # strip long QP code / barcode numbers (only if alone on their own line)text = re.sub(r'\b\d{8,}\b', '', text)  # strip long QP code / barcode numbers
+    text = re.sub(r'(?:^|\n)\s*\d{8,}\s*(?=\n|$)', '', text)  # standalone barcode/QP numbers on their own line
+    text = re.sub(r'\d{6,}\s*\d{1,2}/\d{1,2}', '', text)  # glued barcode + leftover page number (e.g. "4220100912 2/2")
     return text
 
 
@@ -57,17 +58,14 @@ def split_into_questions(text):
                 'text': q_text
             })
 
-    #-----Extract Part B questions: find each numbered block starting at a), then split on OR------
-    block_pattern = r'(?:^|\n)\s*(\d{1,2})\.\s*a\)\s+(.*?)(?=(?:\n\s*\d{1,2}\.\s*a\)|\Z))'
+    #-----Extract Part B questions: directly anchor on "a)" ... "b)" as hard delimiters------
+    #-----(no longer relies on "OR" being clean/well-formatted between them)------
+    block_pattern = r'(?:^|\n)\s*(\d{1,2})\.\s*a\)\s+(.*?)\s*(?:OR\s*)?b\)\s+(.*?)(?=(?:\n\s*\d{1,2}\.\s*a\)|\Z))'
     for match in re.finditer(block_pattern, part_b_text, re.DOTALL):
         q_number = int(match.group(1))
-        block_text = match.group(2)
+        a_text = match.group(2).strip()
+        b_text = match.group(3).strip()
 
-        # Split the block on "OR" to separate option a) text from option b) text
-        or_split = re.split(r'\n\s*OR\s*\n', block_text, maxsplit=1, flags=re.IGNORECASE)
-
-        # Option a) = everything before OR
-        a_text = or_split[0].strip()
         if len(a_text) > 8:
             questions.append({
                 'question_number': q_number,
@@ -77,17 +75,13 @@ def split_into_questions(text):
                 'text': a_text
             })
 
-        # Option b) = everything after OR, with leading "b)" stripped off
-        if len(or_split) > 1:
-            b_text = or_split[1].strip()
-            b_text = re.sub(r'^\s*b\)\s*', '', b_text, flags=re.IGNORECASE)
-            if len(b_text) > 8:
-                questions.append({
-                    'question_number': q_number,
-                    'part': 'B',
-                    'option': 'b',
-                    'marks': part_b_marks,
-                    'text': b_text
-                })
+        if len(b_text) > 8:
+            questions.append({
+                'question_number': q_number,
+                'part': 'B',
+                'option': 'b',
+                'marks': part_b_marks,
+                'text': b_text
+            })
 
     return questions
