@@ -24,4 +24,10 @@ export const getPaperDetail = (paperId) => {
   return api.get(`/papers/${paperId}/`);
 };
 
+
+export const getPriorityReport = (subject) => {
+  const params = subject ? { subject } : {};
+  return api.get('/papers/priority_report/', { params });
+};
+
 export default api;
