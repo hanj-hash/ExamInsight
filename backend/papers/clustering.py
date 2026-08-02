@@ -30,7 +30,7 @@ def cluster_questions(questions, n_clusters=None):
     vectors = vectorizer.fit_transform(texts)
 
     if n_clusters is None:
-        n_clusters = max(2, min(10, int(np.sqrt(len(questions) / 2))))
+        n_clusters = max(2, min(15, int(np.sqrt(len(questions)))))
 
     n_clusters = min(n_clusters, len(questions))
 
