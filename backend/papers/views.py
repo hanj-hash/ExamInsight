@@ -1,4 +1,4 @@
-from .clustering import cluster_questions, get_top_terms_per_cluster
+from .clustering import cluster_questions, get_top_terms_per_cluster, evaluate_clustering
 from .extraction import extract_text_from_pdf, split_into_questions, clean_text
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
@@ -70,6 +70,7 @@ class PaperViewSet(viewsets.ModelViewSet):
 
         cluster_assignments = cluster_questions(questions_data)
         cluster_terms = get_top_terms_per_cluster(questions_data, cluster_assignments)
+        silhouette = evaluate_clustering(questions_data, cluster_assignments)
 
         clusters_output = {}
         for assignment in cluster_assignments:
@@ -93,6 +94,7 @@ class PaperViewSet(viewsets.ModelViewSet):
         return Response({
             'total_questions': len(questions_data),
             'num_clusters': len(clusters_output),
+            'silhouette_score': silhouette,
             'clusters': list(clusters_output.values())
         })
 
