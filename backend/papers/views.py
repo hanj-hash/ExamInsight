@@ -1,3 +1,6 @@
+from rest_framework.permissions import IsAuthenticated
+from .models import SavedReport, StudyNote
+from .serializers import SavedReportSerializer, StudyNoteSerializer
 from django.utils import timezone
 from .models import StudyProgress
 from .serializers import StudyProgressSerializer
@@ -324,6 +327,15 @@ class PaperViewSet(viewsets.ModelViewSet):
 
         return Response(plan)
 
+class QuestionViewSet(viewsets.ModelViewSet):
+    queryset = Question.objects.all()
+    serializer_class = QuestionSerializer
+
+
+class TopicViewSet(viewsets.ModelViewSet):
+    queryset = Topic.objects.all()
+    serializer_class = TopicSerializer
+
 
 class StudyProgressViewSet(viewsets.ViewSet):
 
@@ -377,11 +389,37 @@ class StudyProgressViewSet(viewsets.ViewSet):
         return Response(StudyProgressSerializer(qs, many=True).data)
 
 
-class QuestionViewSet(viewsets.ModelViewSet):
-    queryset = Question.objects.all()
-    serializer_class = QuestionSerializer
+class SavedReportViewSet(viewsets.ModelViewSet):
+    """
+    Requires login. Lets a user save/view/delete their saved reports.
+    POST /api/saved-reports/  Body: {"subject": "...", "report_type": "priority", "report_data": {...}}
+    GET /api/saved-reports/   Lists only the current user's saved reports
+    """
+    serializer_class = SavedReportSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return SavedReport.objects.filter(user=self.request.user).order_by('-created_at')
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
 
 
-class TopicViewSet(viewsets.ModelViewSet):
-    queryset = Topic.objects.all()
-    serializer_class = TopicSerializer
+class StudyNoteViewSet(viewsets.ModelViewSet):
+    """
+    Requires login. Lets a user create/view/update/delete notes per topic.
+    POST /api/notes/  Body: {"subject": "...", "topic_name": "...", "note_text": "..."}
+    GET /api/notes/?subject=Digital Logic
+    """
+    serializer_class = StudyNoteSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        qs = StudyNote.objects.filter(user=self.request.user)
+        subject = self.request.query_params.get('subject')
+        if subject:
+            qs = qs.filter(subject__icontains=subject)
+        return qs.order_by('-updated_at')
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)

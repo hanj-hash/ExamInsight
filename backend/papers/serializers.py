@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from .models import Paper, Question, Topic
 from .models import StudyProgress
+from .models import SavedReport, StudyNote
 
 class QuestionSerializer(serializers.ModelSerializer):
     class Meta:
@@ -24,3 +25,16 @@ class StudyProgressSerializer(serializers.ModelSerializer):
     class Meta:
         model = StudyProgress
         fields = ['id', 'subject', 'topic_name', 'studied', 'studied_at']
+
+class SavedReportSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SavedReport
+        fields = ['id', 'subject', 'report_type', 'report_data', 'created_at']
+        read_only_fields = ['created_at']
+
+
+class StudyNoteSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = StudyNote
+        fields = ['id', 'subject', 'topic_name', 'note_text', 'created_at', 'updated_at']
+        read_only_fields = ['created_at', 'updated_at']

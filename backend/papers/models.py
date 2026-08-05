@@ -56,3 +56,34 @@ class StudyProgress(models.Model):
 
     def __str__(self):
         return f"{self.topic_name} - {'Studied' if self.studied else 'Not studied'}"
+    
+
+class SavedReport(models.Model):
+    REPORT_TYPE_CHOICES = [
+        ('priority', 'Priority Report'),
+        ('predicted_paper', 'Predicted Paper'),
+    ]
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='saved_reports')
+    subject = models.CharField(max_length=200)
+    report_type = models.CharField(max_length=20, choices=REPORT_TYPE_CHOICES)
+    report_data = models.JSONField()  # stores the full report response for later retrieval
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.user.username} - {self.subject} - {self.report_type}"
+
+
+class StudyNote(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='study_notes')
+    subject = models.CharField(max_length=200)
+    topic_name = models.CharField(max_length=200)
+    note_text = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('user', 'subject', 'topic_name')
+
+    def __str__(self):
+        return f"{self.user.username} - {self.topic_name}"
