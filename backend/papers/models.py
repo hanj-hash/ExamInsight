@@ -42,3 +42,17 @@ class Question(models.Model):
     def __str__(self):
         opt=f"{self.option}" if self.option else ""
         return f"Q{self.question_number}{opt} - {self.paper.subject}"
+    
+class StudyProgress(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True, related_name='study_progress')
+    session_key = models.CharField(max_length=100, blank=True, null=True)  # for guest tracking
+    subject = models.CharField(max_length=200)
+    topic_name = models.CharField(max_length=200)
+    studied = models.BooleanField(default=False)
+    studied_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        unique_together = ('user', 'session_key', 'subject', 'topic_name')
+
+    def __str__(self):
+        return f"{self.topic_name} - {'Studied' if self.studied else 'Not studied'}"

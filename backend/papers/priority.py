@@ -32,6 +32,7 @@ def calculate_topic_priority(clusters_output):
 
         enriched_clusters.append({
             'cluster_id': cluster['cluster_id'],
+            'topic_name': cluster.get('topic_name', 'General Topic'),
             'top_terms': cluster['top_terms'],
             'total_questions': total_questions,
             'appeared_in_papers': paper_count,

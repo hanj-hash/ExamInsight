@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from .models import Paper, Question, Topic
+from .models import StudyProgress
 
 class QuestionSerializer(serializers.ModelSerializer):
     class Meta:
@@ -18,3 +19,8 @@ class TopicSerializer(serializers.ModelSerializer):
     class Meta:
         model = Topic
         fields = ['id', 'name', 'category']
+
+class StudyProgressSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = StudyProgress
+        fields = ['id', 'subject', 'topic_name', 'studied', 'studied_at']

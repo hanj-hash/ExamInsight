@@ -1,3 +1,9 @@
+from django.utils import timezone
+from .models import StudyProgress
+from .serializers import StudyProgressSerializer
+from .study_planner import generate_study_plan
+from .predicted_paper import generate_predicted_paper
+from .topic_naming import generate_topic_name
 from .similarity import find_similar_questions
 from .difficulty import score_question_difficulty
 from .priority import calculate_topic_priority
@@ -130,6 +136,7 @@ class PaperViewSet(viewsets.ModelViewSet):
             if cluster_id not in clusters_output:
                 clusters_output[cluster_id] = {
                     'cluster_id': cluster_id,
+                    'topic_name': generate_topic_name(cluster_terms.get(cluster_id, [])),
                     'top_terms': cluster_terms.get(cluster_id, []),
                     'questions': []
                 }
@@ -218,6 +225,157 @@ class PaperViewSet(viewsets.ModelViewSet):
             'repeated_pairs_found': len(matches),
             'matches': matches
         })
+    
+    @action(detail=False, methods=['get'])
+    def predicted_paper(self, request):
+        """
+        GET /api/papers/predicted_paper/?subject=Digital Logic
+        Generates a predicted question paper (Part A / Part B format) based on
+        priority-ranked topics from past papers.
+        """
+        subject_filter = request.query_params.get('subject', None)
+
+        if subject_filter:
+            all_questions = Question.objects.filter(paper__subject__icontains=subject_filter)
+        else:
+            all_questions = Question.objects.all()
+
+        if not all_questions.exists():
+            return Response({'error': 'No questions available for this subject'}, status=400)
+
+        questions_data = [{'id': q.id, 'text': q.text} for q in all_questions]
+
+        cluster_assignments = cluster_questions(questions_data)
+        cluster_terms = get_top_terms_per_cluster(questions_data, cluster_assignments)
+
+        clusters_output = {}
+        for assignment in cluster_assignments:
+            cluster_id = assignment['cluster']
+            question_obj = all_questions.get(id=assignment['id'])
+
+            if cluster_id not in clusters_output:
+                clusters_output[cluster_id] = {
+                    'cluster_id': cluster_id,
+                    'topic_name': generate_topic_name(cluster_terms.get(cluster_id, [])),
+                    'top_terms': cluster_terms.get(cluster_id, []),
+                    'questions': []
+                }
+
+            clusters_output[cluster_id]['questions'].append({
+                'id': question_obj.id,
+                'text': question_obj.text,
+                'paper': question_obj.paper.subject,
+                'question_number': question_obj.question_number,
+                'marks': question_obj.marks
+            })
+
+        priority_ranked = calculate_topic_priority(list(clusters_output.values()))
+        predicted = generate_predicted_paper(priority_ranked, subject_name=subject_filter or 'All Subjects')
+
+        return Response({
+            'predicted_paper': predicted
+        })
+    
+    @action(detail=False, methods=['get'])
+    def study_plan(self, request):
+        """
+        GET /api/papers/study_plan/?subject=Digital Logic
+        Generates a prioritized study order combining topic priority + difficulty.
+        Run score_all_difficulty first for best results (otherwise difficulty shows 'Unknown').
+        """
+        subject_filter = request.query_params.get('subject', None)
+
+        if subject_filter:
+            all_questions = Question.objects.filter(paper__subject__icontains=subject_filter)
+        else:
+            all_questions = Question.objects.all()
+
+        if not all_questions.exists():
+            return Response({'error': 'No questions available for this subject'}, status=400)
+
+        questions_data = [{'id': q.id, 'text': q.text} for q in all_questions]
+
+        cluster_assignments = cluster_questions(questions_data)
+        cluster_terms = get_top_terms_per_cluster(questions_data, cluster_assignments)
+
+        clusters_output = {}
+        for assignment in cluster_assignments:
+            cluster_id = assignment['cluster']
+            question_obj = all_questions.get(id=assignment['id'])
+
+            if cluster_id not in clusters_output:
+                clusters_output[cluster_id] = {
+                    'cluster_id': cluster_id,
+                    'topic_name': generate_topic_name(cluster_terms.get(cluster_id, [])),
+                    'top_terms': cluster_terms.get(cluster_id, []),
+                    'questions': []
+                }
+
+            clusters_output[cluster_id]['questions'].append({
+                'id': question_obj.id,
+                'text': question_obj.text,
+                'paper': question_obj.paper.subject,
+                'question_number': question_obj.question_number,
+                'difficulty': question_obj.difficulty
+            })
+
+        priority_ranked = calculate_topic_priority(list(clusters_output.values()))
+        plan = generate_study_plan(priority_ranked)
+
+        return Response(plan)
+
+
+class StudyProgressViewSet(viewsets.ViewSet):
+
+    def _get_identity(self, request):
+        """Returns (user, session_key) - handles both guest and logged-in cases."""
+        if request.user.is_authenticated:
+            return request.user, None
+        if not request.session.session_key:
+            request.session.create()
+        return None, request.session.session_key
+
+    @action(detail=False, methods=['post'])
+    def toggle(self, request):
+        """
+        POST /api/progress/toggle/
+        Body: {"subject": "Digital Logic", "topic_name": "Memory Systems"}
+        Toggles studied True/False for that topic.
+        """
+        subject = request.data.get('subject')
+        topic_name = request.data.get('topic_name')
+
+        if not subject or not topic_name:
+            return Response({'error': 'subject and topic_name are required'}, status=400)
+
+        user, session_key = self._get_identity(request)
+
+        progress, created = StudyProgress.objects.get_or_create(
+            user=user, session_key=session_key, subject=subject, topic_name=topic_name,
+            defaults={'studied': True, 'studied_at': timezone.now()}
+        )
+
+        if not created:
+            progress.studied = not progress.studied
+            progress.studied_at = timezone.now() if progress.studied else None
+            progress.save()
+
+        return Response(StudyProgressSerializer(progress).data)
+
+    @action(detail=False, methods=['get'])
+    def list_progress(self, request):
+        """
+        GET /api/progress/list_progress/?subject=Digital Logic
+        Returns all progress records for the current user/session for a subject.
+        """
+        subject = request.query_params.get('subject')
+        user, session_key = self._get_identity(request)
+
+        qs = StudyProgress.objects.filter(subject=subject) if subject else StudyProgress.objects.all()
+        qs = qs.filter(user=user) if user else qs.filter(session_key=session_key)
+
+        return Response(StudyProgressSerializer(qs, many=True).data)
+
 
 class QuestionViewSet(viewsets.ModelViewSet):
     queryset = Question.objects.all()
