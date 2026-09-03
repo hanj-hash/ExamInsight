@@ -11,47 +11,35 @@ CUSTOM_STOPWORDS = [
 ]
 
 
-def cluster_questions(questions, n_clusters=None):
-    """
-    Groups questions into topic clusters based on text similarity.
-
-    questions: list of dicts with at least 'id' and 'text' keys
-    n_clusters: number of clusters to form (auto-calculated if None)
-
-    Returns: list of dicts with 'id' and 'cluster' (cluster number)
-    """
+def cluster_questions(questions, n_clusters=None, subject_name=''):
     if len(questions) < 2:
         return [{'id': q['id'], 'cluster': 0} for q in questions]
 
-    texts = [q['text'] for q in questions]
+    subject_words = [w.lower() for w in subject_name.split() if len(w) > 2]
+    extra_stopwords = CUSTOM_STOPWORDS + subject_words
 
-    all_stopwords = list(TfidfVectorizer(stop_words='english').get_stop_words()) + CUSTOM_STOPWORDS
+    texts = [q['text'] for q in questions]
+    all_stopwords = list(TfidfVectorizer(stop_words='english').get_stop_words()) + extra_stopwords
     vectorizer = TfidfVectorizer(stop_words=all_stopwords, max_features=200, ngram_range=(1, 2), min_df=1)
     vectors = vectorizer.fit_transform(texts)
 
     if n_clusters is None:
         n_clusters = max(2, min(15, int(np.sqrt(len(questions)))))
-
     n_clusters = min(n_clusters, len(questions))
 
     kmeans = KMeans(n_clusters=n_clusters, random_state=42, n_init=10)
     cluster_labels = kmeans.fit_predict(vectors)
 
-    results = []
-    for i, q in enumerate(questions):
-        results.append({
-            'id': q['id'],
-            'cluster': int(cluster_labels[i])
-        })
+    return [{'id': q['id'], 'cluster': int(cluster_labels[i])} for i, q in enumerate(questions)]
 
-    return results
-
-
-def get_top_terms_per_cluster(questions, cluster_assignments, n_terms=5):
+def get_top_terms_per_cluster(questions, cluster_assignments, n_terms=5, subject_name=''):
     """
     For each cluster, find the most representative words/terms.
     """
     texts = [q['text'] for q in questions]
+
+    subject_words = [w.lower() for w in subject_name.split() if len(w) > 2]
+    extra_stopwords = CUSTOM_STOPWORDS + subject_words
 
     all_stopwords = list(TfidfVectorizer(stop_words='english').get_stop_words()) + CUSTOM_STOPWORDS
     vectorizer = TfidfVectorizer(stop_words=all_stopwords, max_features=200, ngram_range=(1, 2), min_df=1)

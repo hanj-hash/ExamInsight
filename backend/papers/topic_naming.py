@@ -19,21 +19,16 @@ TOPIC_NAME_MAP = [
 
 
 def generate_topic_name(top_terms):
-    """
-    Converts a cluster's raw top_terms into a human-readable topic name.
-
-    Tries the curated map first (nicer names for known subjects).
-    Falls back to auto-generating a name from top terms for ANY subject
-    not covered by the map - so this always works, regardless of what
-    gets uploaded in the future.
-    """
     terms_lower = [t.lower() for t in top_terms]
 
     for keywords, label in TOPIC_NAME_MAP:
-        if any(kw in term for term in terms_lower for kw in keywords):
-            return label
+        # Exact word match only - split each term into words, compare directly
+        # (prevents 'class' from matching inside 'classification', etc.)
+        for term in terms_lower:
+            term_words = term.split()
+            if any(kw == w for w in term_words for kw in keywords):
+                return label
 
-    # Auto-generated fallback: works for ANY subject, no manual maintenance needed
     if not top_terms:
         return 'General Topic'
 

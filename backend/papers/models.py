@@ -3,15 +3,18 @@ from django.contrib.auth.models import User
 
 class Paper(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='papers', null=True, blank=True)
+    session_key = models.CharField(max_length=100, null=True, blank=True)
     title = models.CharField(max_length=200)
     file = models.FileField(upload_to='papers/')
     subject = models.CharField(max_length=100)
     year = models.IntegerField()
     uploaded_at = models.DateTimeField(auto_now_add=True)
+    part_a_answer_count = models.IntegerField(null=True, blank=True)
+    part_a_marks = models.IntegerField(null=True, blank=True)
+    part_b_marks = models.IntegerField(null=True, blank=True)
 
     def __str__(self):
         return f"{self.subject} - {self.year}"
-
 
 class Topic(models.Model):
     name = models.CharField(max_length=100)

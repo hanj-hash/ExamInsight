@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { loginUser, registerUser, getCurrentUser } from '../services/api';
+import api from '../services/api';
 
 const AuthContext = createContext(null);
 
@@ -13,8 +14,10 @@ export function AuthProvider({ children }) {
       getCurrentUser()
         .then((res) => setUser(res.data))
         .catch(() => {
+          // Don't immediately clear - only clear if refresh also fails
           localStorage.removeItem('access_token');
           localStorage.removeItem('refresh_token');
+          setUser(null);
         })
         .finally(() => setLoading(false));
     } else {

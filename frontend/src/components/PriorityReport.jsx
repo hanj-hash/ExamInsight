@@ -1,54 +1,59 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useSearchParams, Link } from 'react-router-dom';
+import { ArrowLeft, ChevronDown, TrendingUp, Loader2 } from 'lucide-react';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { getPriorityReport, saveReport, createNote, getNotes } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 function PriorityReport() {
-  const [subject, setSubject] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [searchParams] = useSearchParams();
+  const subject = searchParams.get('subject') || '';
+
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [report, setReport] = useState(null);
-  const [expandedCluster, setExpandedCluster] = useState(null);
+  const [expanded, setExpanded] = useState(null);
   const [saveStatus, setSaveStatus] = useState('');
   const [notes, setNotes] = useState({});
   const [noteDrafts, setNoteDrafts] = useState({});
 
   const { user } = useAuth();
 
-  const handleFetchReport = async () => {
-    setError('');
-    setLoading(true);
-    setReport(null);
-    setSaveStatus('');
+  useEffect(() => {
+    if (!subject) return;
+    fetchReport();
+  }, [subject]);
 
+  const fetchReport = async () => {
+    setLoading(true);
+    setError('');
     try {
-      const response = await getPriorityReport(subject);
-      setReport(response.data);
+      const res = await getPriorityReport(subject);
+      setReport(res.data);
 
       if (user) {
         const notesRes = await getNotes(subject);
-        const notesMap = {};
-        notesRes.data.forEach((n) => {
-          notesMap[n.topic_name] = n;
-        });
-        setNotes(notesMap);
+        const map = {};
+        notesRes.data.forEach((n) => { map[n.topic_name] = n; });
+        setNotes(map);
       }
     } catch (err) {
       console.error(err);
-      setError('Something went wrong fetching the report.');
+      setError('Could not load the report for this subject.');
     } finally {
       setLoading(false);
     }
   };
 
   const handleSaveReport = async () => {
-    if (!report) return;
     setSaveStatus('Saving...');
     try {
       await saveReport(subject, 'priority', report);
       setSaveStatus('Saved!');
       setTimeout(() => setSaveStatus(''), 2000);
-    } catch (err) {
-      console.error(err);
+    } catch {
       setSaveStatus('Failed to save.');
     }
   };
@@ -56,134 +61,155 @@ function PriorityReport() {
   const handleSaveNote = async (topicName) => {
     const text = noteDrafts[topicName] || '';
     if (!text.trim()) return;
-
-    try {
-      const res = await createNote(subject, topicName, text);
-      setNotes((prev) => ({ ...prev, [topicName]: res.data }));
-      setNoteDrafts((prev) => ({ ...prev, [topicName]: '' }));
-    } catch (err) {
-      console.error(err);
-    }
+    const res = await createNote(subject, topicName, text);
+    setNotes((prev) => ({ ...prev, [topicName]: res.data }));
+    setNoteDrafts((prev) => ({ ...prev, [topicName]: '' }));
   };
 
-  const toggleCluster = (clusterId) => {
-    setExpandedCluster(expandedCluster === clusterId ? null : clusterId);
-  };
-
-  const getBadgeClass = (label) => {
-    if (label === 'High') return 'bg-danger';
-    if (label === 'Medium') return 'bg-warning text-dark';
-    return 'bg-secondary';
+  const priorityStyle = (label) => {
+    if (label === 'High') return 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300';
+    if (label === 'Medium') return 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300';
+    return 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300';
   };
 
   return (
-    <div className="container mt-4">
-      <h2>Priority Study Report</h2>
-      <p className="text-muted">
-        Shows which topics appear most frequently across past papers for a subject.
-      </p>
+    <div className="min-h-screen bg-white dark:bg-navy transition-colors">
+      <nav className="flex items-center justify-between px-8 py-5 border-b border-slate-100 dark:border-slate-800">
+        <Link to="/upload" className="flex items-center gap-2 text-slate-600 dark:text-slate-300 hover:text-navy dark:hover:text-white transition">
+          <ArrowLeft className="w-4 h-4" />
+          <span className="text-sm font-medium">Back</span>
+        </Link>
+        <div className="flex items-center gap-3">
+          <Link to={`/question-explorer?subject=${subject}`}>
+            <Button variant="outline" size="sm">Repeated Questions</Button>
+          </Link>
+          <Link to={`/predicted-paper?subject=${subject}`}>
+            <Button variant="outline" size="sm">Predicted Paper</Button>
+          </Link>
+          {report && user && (
+            <Button onClick={handleSaveReport} variant="outline" size="sm">
+              {saveStatus || 'Save This Report'}
+            </Button>
+          )}
+        </div>
+      </nav>
 
-      <div className="input-group mb-4" style={{ maxWidth: '500px' }}>
-        <input
-          type="text"
-          className="form-control"
-          placeholder="e.g. Digital Logic"
-          value={subject}
-          onChange={(e) => setSubject(e.target.value)}
-        />
-        <button className="btn btn-primary" onClick={handleFetchReport} disabled={loading}>
-          {loading ? 'Loading...' : 'Get Report'}
-        </button>
-      </div>
+      <div className="max-w-3xl mx-auto px-6 py-12">
+        <div className="flex items-center gap-2 mb-2">
+          <TrendingUp className="w-5 h-5 text-accent" />
+          <h1 className="text-2xl font-extrabold text-navy dark:text-white">
+            What should you study first?
+          </h1>
+        </div>
+        <p className="text-slate-600 dark:text-slate-300 mb-8">
+          Priority ranking for <strong>{subject}</strong>, based on how often each topic
+          appeared across your uploaded papers.
+        </p>
 
-      {error && <div className="alert alert-danger">{error}</div>}
+        {loading && (
+          <div className="flex items-center gap-2 text-slate-500">
+            <Loader2 className="w-4 h-4 animate-spin" />
+            Loading report...
+          </div>
+        )}
 
-      {report && (
-        <div>
-          <div className="d-flex justify-content-between align-items-center mb-3">
-            <p className="mb-0">
-              <strong>{report.total_questions}</strong> questions analyzed across{' '}
-              <strong>{report.num_topics}</strong> topics
-              {report.subject_filter && (
-                <span> for <strong>{report.subject_filter}</strong></span>
-              )}
+        {error && <p className="text-accent">{error}</p>}
+
+        {report && (
+          <>
+            <p className="text-sm text-slate-500 mb-6">
+              {report.total_questions} questions analyzed across {report.num_topics} topics
             </p>
 
-            {user ? (
-              <button className="btn btn-outline-success btn-sm" onClick={handleSaveReport}>
-                {saveStatus || 'Save This Report'}
-              </button>
-            ) : (
-              <span className="text-muted small">Log in to save reports & notes</span>
-            )}
-          </div>
+            <div className="space-y-3">
+              {report.priority_ranked_topics.map((topic) => (
+                <Card key={topic.topic_name} className="overflow-hidden py-0">
+                  <button
+                    onClick={() => setExpanded(expanded === topic.topic_name ? null : topic.topic_name)}
+                    className="w-full flex items-center justify-between px-5 py-4 text-left"
+                  >
+                    <div className="flex items-center gap-3">
+                      <Badge className={priorityStyle(topic.priority_label)}>
+                        {topic.priority_label}
+                      </Badge>
+                      <span className="font-semibold text-navy dark:text-white">
+                        {topic.topic_name}
+                      </span>
+                      {topic.confidence_score !== undefined && (
+                        <span className="text-xs font-medium text-slate-400">
+                          {topic.confidence_score}/100
+                        </span>
+                      )}
+                      <span className="text-sm text-slate-500">
+                        {topic.total_questions} questions · {topic.appeared_in_papers} papers
+                      </span>
+                    </div>
+                    <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${expanded === topic.topic_name ? 'rotate-180' : ''}`} />
+                  </button>
 
-          {report.priority_ranked_topics.map((topic) => (
-            <div key={topic.cluster_id} className="card mb-2">
-              <div
-                className="card-header d-flex justify-content-between align-items-center"
-                style={{ cursor: 'pointer' }}
-                onClick={() => toggleCluster(topic.cluster_id)}
-              >
-                <div>
-                  <span className={`badge ${getBadgeClass(topic.priority_label)} me-2`}>
-                    {topic.priority_label}
-                  </span>
-                  <strong>{topic.topic_name || topic.top_terms.slice(0, 3).join(', ')}</strong>
-                  <span className="text-muted ms-2">
-                    ({topic.total_questions} questions, appeared in {topic.appeared_in_papers} paper{topic.appeared_in_papers !== 1 ? 's' : ''})
-                  </span>
-                </div>
-                <span>{expandedCluster === topic.cluster_id ? '▲' : '▼'}</span>
-              </div>
+                  {expanded === topic.topic_name && (
+                    <div className="px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
+                      <p className="text-xs text-slate-500 mb-3">
+                        Appeared in: {topic.paper_names.join(', ')}
+                      </p>
 
-              {expandedCluster === topic.cluster_id && (
-                <div className="card-body">
-                  <p className="text-muted small">
-                    Appeared in: {topic.paper_names.join(', ')}
-                  </p>
-                  <ul className="list-group list-group-flush mb-3">
-                    {topic.questions.map((q) => (
-                      <li key={q.id} className="list-group-item">
-                        <small className="text-muted">Q{q.question_number} — {q.paper}</small>
-                        <div>{q.text}</div>
-                      </li>
-                    ))}
-                  </ul>
-
-                  {user && (
-                    <div className="border-top pt-3">
-                      <label className="form-label small text-muted">Your Notes</label>
-                      {notes[topic.topic_name] && (
-                        <div className="alert alert-light py-2 mb-2">
-                          {notes[topic.topic_name].note_text}
+                      {topic.priority_reasons && (
+                        <div className="mb-4 bg-slate-50 dark:bg-slate-800/50 rounded-lg p-3">
+                          <p className="text-xs font-medium text-slate-500 mb-1.5">Why this priority?</p>
+                          <ul className="text-sm text-slate-700 dark:text-slate-300 space-y-1">
+                            {topic.priority_reasons.map((reason, i) => (
+                              <li key={i} className="flex items-start gap-1.5">
+                                <span className="text-accent mt-0.5">•</span>
+                                {reason}
+                              </li>
+                            ))}
+                          </ul>
                         </div>
                       )}
-                      <div className="input-group">
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder="Add a note for this topic..."
-                          value={noteDrafts[topic.topic_name] || ''}
-                          onChange={(e) =>
-                            setNoteDrafts((prev) => ({ ...prev, [topic.topic_name]: e.target.value }))
-                          }
-                        />
-                        <button
-                          className="btn btn-outline-primary"
-                          onClick={() => handleSaveNote(topic.topic_name)}
-                        >
-                          Save Note
-                        </button>
-                      </div>
+
+                      <ul className="space-y-2 mb-4">
+                        {topic.questions.slice(0, 4).map((q) => (
+                          <li key={q.id} className="text-sm text-slate-700 dark:text-slate-300">
+                            <span className="text-xs text-slate-400 block">
+                              Q{q.question_number} — {q.paper}
+                            </span>
+                            {q.text}
+                          </li>
+                        ))}
+                      </ul>
+
+                      {user && (
+                        <div className="border-t border-slate-100 dark:border-slate-800 pt-3">
+                          <label className="text-xs font-medium text-slate-500 block mb-2">
+                            Your Notes
+                          </label>
+                          {notes[topic.topic_name] && (
+                            <p className="text-sm bg-slate-50 dark:bg-slate-800 rounded-lg px-3 py-2 mb-2">
+                              {notes[topic.topic_name].note_text}
+                            </p>
+                          )}
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              placeholder="Add a note..."
+                              value={noteDrafts[topic.topic_name] || ''}
+                              onChange={(e) => setNoteDrafts((prev) => ({ ...prev, [topic.topic_name]: e.target.value }))}
+                              className="flex-1 text-sm border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 bg-white dark:bg-slate-900"
+                            />
+                            <Button size="sm" onClick={() => handleSaveNote(topic.topic_name)}>
+                              Save
+                            </Button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
-                </div>
-              )}
+                </Card>
+              ))}
             </div>
-          ))}
-        </div>
-      )}
+          </>
+        )}
+      </div>
     </div>
   );
 }

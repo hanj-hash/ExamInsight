@@ -8,27 +8,19 @@ CUSTOM_STOPWORDS = [
 ]
 
 
-def find_similar_questions(questions, threshold=0.6):
-    """
-    Finds pairs of questions that are highly similar (likely repeats/near-duplicates
-    across different papers/years) using cosine similarity on TF-IDF vectors.
-
-    questions: list of dicts with 'id', 'text', 'paper', 'question_number'
-    threshold: similarity score (0-1) above which questions are considered near-duplicates.
-               0.6 is a reasonably strict cutoff - higher = more exact matches only.
-
-    Returns: list of dicts, each representing a matched pair with their similarity score.
-    """
+def find_similar_questions(questions, threshold=0.6, subject_name=''):
     if len(questions) < 2:
         return []
 
+    subject_words = [w.lower() for w in subject_name.split() if len(w) > 2]
+    extra_stopwords = CUSTOM_STOPWORDS + subject_words
+
     texts = [q['text'] for q in questions]
 
-    all_stopwords = list(TfidfVectorizer(stop_words='english').get_stop_words()) + CUSTOM_STOPWORDS
+    all_stopwords = list(TfidfVectorizer(stop_words='english').get_stop_words()) + extra_stopwords
     vectorizer = TfidfVectorizer(stop_words=all_stopwords, max_features=200, ngram_range=(1, 2), min_df=1)
     vectors = vectorizer.fit_transform(texts)
 
-    # Compute pairwise cosine similarity between every question and every other question
     similarity_matrix = cosine_similarity(vectors)
 
     matches = []
@@ -51,12 +43,14 @@ def find_similar_questions(questions, threshold=0.6):
                         'id': questions[i]['id'],
                         'text': questions[i]['text'],
                         'paper': questions[i]['paper'],
+                        'year': questions[i].get('year'),
                         'question_number': questions[i]['question_number']
                     },
                     'question_2': {
                         'id': questions[j]['id'],
                         'text': questions[j]['text'],
                         'paper': questions[j]['paper'],
+                        'year': questions[i].get('year'),
                         'question_number': questions[j]['question_number']
                     },
                     'similarity_score': round(float(score), 3)

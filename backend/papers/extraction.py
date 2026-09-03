@@ -11,6 +11,7 @@ def clean_text(text):
     text = re.sub(r'First Semester', '', text, flags=re.IGNORECASE)
     text = re.sub(r'(?:^|\n)\s*\d{8,}\s*(?=\n|$)', '', text)  # standalone barcode/QP numbers on their own line
     text = re.sub(r'\d{6,}\s*\d{1,2}/\d{1,2}', '', text)  # glued barcode + leftover page number (e.g. "4220100912 2/2")
+    text = re.sub(r'(?<=[a-zA-Z])\d{6,}', '', text)
     return text
 
 
@@ -85,3 +86,18 @@ def split_into_questions(text):
             })
 
     return questions
+
+def extract_answer_count(text):
+    """Extracts the 'Answer any N questions' instruction, handling both digits and number words."""
+    word_to_num = {
+        'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5,
+        'six': 6, 'seven': 7, 'eight': 8, 'nine': 9, 'ten': 10,
+        'eleven': 11, 'twelve': 12
+    }
+    match = re.search(r'[Aa]nswer\s+any\s+(\w+)\s+questions?', text)
+    if not match:
+        return None
+    value = match.group(1).lower()
+    if value.isdigit():
+        return int(value)
+    return word_to_num.get(value)

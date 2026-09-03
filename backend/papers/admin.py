@@ -1,5 +1,7 @@
 from django.contrib import admin
 from .models import Paper, Question, Topic
+from .models import SavedReport, StudyNote, StudyProgress
+
 
 
 @admin.register(Paper)
@@ -18,3 +20,6 @@ class QuestionAdmin(admin.ModelAdmin):
 
 
 admin.site.register(Topic)
+admin.site.register(SavedReport)
+admin.site.register(StudyNote)
+admin.site.register(StudyProgress)

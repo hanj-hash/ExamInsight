@@ -142,11 +142,12 @@ SIMPLE_JWT = {
 }
 
 # CORS Configuration
+CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",
     "http://localhost:5173",
-    "http://127.0.0.1:5173",
 ]
+SESSION_COOKIE_SAMESITE = 'Lax'
+SESSION_COOKIE_HTTPONLY = True
 
 # Media files (for uploaded PDFs)
 MEDIA_URL = '/media/'

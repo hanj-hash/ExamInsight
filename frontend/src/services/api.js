@@ -1,19 +1,75 @@
 import axios from 'axios';
 
-const API_BASE_URL = 'http://127.0.0.1:8000/api';
+const API_BASE_URL = 'http://localhost:8000/api';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
+  withCredentials: true,
 });
+
+export const getMyPapers = () => {
+  return api.get('/papers/my_papers/');
+};
+
+
+export const downloadPredictedPaper = async (subject, format) => {
+  const response = await api.get('/papers/export_predicted_paper/', {
+    params: {subject, format},
+    responseType: 'blob',
+  });
+  return response.data;
+};
+
+export const downloadPriorityReport = async (subject, format) => {
+  const response = await api.get('/papers/export_priority_report/', {
+    params: {subject, format},
+    responseType: 'blob',
+  });
+  return response.data;
+}
+
+
+export function triggerFileDownload(blob, filename){
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(url);
+}
 
 // Automatically attach the JWT token to every request if the user is logged in
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('access_token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
+  if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
+
+// Auto-refresh expired tokens instead of silently logging the user out
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const originalRequest = error.config;
+    if (error.response?.status === 401 && !originalRequest._retry) {
+      originalRequest._retry = true;
+      const refreshToken = localStorage.getItem('refresh_token');
+      if (refreshToken) {
+        try {
+          const res = await axios.post(`${API_BASE_URL}/auth/refresh/`, { refresh: refreshToken });
+          localStorage.setItem('access_token', res.data.access);
+          originalRequest.headers.Authorization = `Bearer ${res.data.access}`;
+          return api(originalRequest);
+        } catch (refreshError) {
+          localStorage.removeItem('access_token');
+          localStorage.removeItem('refresh_token');
+        }
+      }
+    }
+    return Promise.reject(error);
+  }
+);
 
 export const uploadPaper = (formData) => {
   return api.post('/papers/', formData, {
