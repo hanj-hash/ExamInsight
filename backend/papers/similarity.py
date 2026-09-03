@@ -50,7 +50,7 @@ def find_similar_questions(questions, threshold=0.6, subject_name=''):
                         'id': questions[j]['id'],
                         'text': questions[j]['text'],
                         'paper': questions[j]['paper'],
-                        'year': questions[i].get('year'),
+                        'year': questions[j].get('year'),
                         'question_number': questions[j]['question_number']
                     },
                     'similarity_score': round(float(score), 3)

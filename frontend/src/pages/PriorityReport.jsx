@@ -6,35 +6,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { getPriorityReport, saveReport, createNote, getNotes } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import AppNav from '@/components/AppNav';
-
-function QuestionList({ questions }) {
-  const [showAll, setShowAll] = useState(false);
-  const visible = showAll ? questions : questions.slice(0, 4);
-
-  return (
-    <div className="mb-4">
-      <ul className="space-y-2">
-        {visible.map((q) => (
-          <li key={q.id} className="text-sm text-slate-700 dark:text-slate-300">
-            <span className="text-xs text-slate-400 block">
-              Q{q.question_number} — {q.paper}
-            </span>
-            {q.text}
-          </li>
-        ))}
-      </ul>
-      {questions.length > 4 && (
-        <button
-          onClick={() => setShowAll(!showAll)}
-          className="text-xs text-accent font-medium mt-2 hover:underline"
-        >
-          {showAll ? 'Show less' : `Show all ${questions.length} questions`}
-        </button>
-      )}
-    </div>
-  );
-}
 
 function PriorityReport() {
   const [searchParams] = useSearchParams();
@@ -103,29 +74,8 @@ function PriorityReport() {
 
   return (
     <div className="min-h-screen bg-white dark:bg-navy transition-colors">
-      {/* <nav className="flex items-center justify-between px-8 py-5 border-b border-slate-100 dark:border-slate-800">
-  <Link to="/upload" className="flex items-center gap-2 text-slate-600 dark:text-slate-300 hover:text-navy dark:hover:text-white transition">
-    <ArrowLeft className="w-4 h-4" />
-    <span className="text-sm font-medium">Back</span>
-  </Link>
-  <div className="flex items-center gap-3">
-    <Link to={`/question-explorer?subject=${subject}`}>
-      <Button variant="outline" size="sm">Repeated Questions</Button>
-    </Link>
-    <Link to={`/predicted-paper?subject=${subject}`}>
-      <Button variant="outline" size="sm">Predicted Paper</Button>
-    </Link>
-    <Link to={`/study-planner?subject=${subject}`}>
-      <Button variant="outline" size="sm">Study Planner</Button>
-    </Link>
-    {report && user && (
-      <Button onClick={handleSaveReport} variant="outline" size="sm">
-        {saveStatus || 'Save This Report'}
-      </Button>
-    )}
-  </div>
-</nav> */}
       <AppNav subject={subject} />
+
       <div className="max-w-3xl mx-auto px-6 py-12">
         <div className="flex items-center gap-2 mb-2">
           <TrendingUp className="w-5 h-5 text-accent" />
@@ -167,6 +117,11 @@ function PriorityReport() {
                       <span className="font-semibold text-navy dark:text-white">
                         {topic.topic_name}
                       </span>
+                      {topic.confidence_score !== undefined && (
+                        <span className="text-xs font-medium text-slate-400">
+                          {topic.confidence_score}/100
+                        </span>
+                      )}
                       <span className="text-sm text-slate-500">
                         {topic.total_questions} questions · {topic.appeared_in_papers} papers
                       </span>
@@ -176,7 +131,59 @@ function PriorityReport() {
 
                   {expanded === topic.topic_name && (
                     <div className="px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
-                      {/* ...rest stays exactly the same... */}
+                      <p className="text-xs text-slate-500 mb-3">
+                        Appeared in: {topic.paper_names.join(', ')}
+                      </p>
+
+                      {topic.priority_reasons && (
+                        <div className="mb-4 bg-slate-50 dark:bg-slate-800/50 rounded-lg p-3">
+                          <p className="text-xs font-medium text-slate-500 mb-1.5">Why this priority?</p>
+                          <ul className="text-sm text-slate-700 dark:text-slate-300 space-y-1">
+                            {topic.priority_reasons.map((reason, i) => (
+                              <li key={i} className="flex items-start gap-1.5">
+                                <span className="text-accent mt-0.5">•</span>
+                                {reason}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      <ul className="space-y-2 mb-4">
+                        {topic.questions.slice(0, 4).map((q) => (
+                          <li key={q.id} className="text-sm text-slate-700 dark:text-slate-300">
+                            <span className="text-xs text-slate-400 block">
+                              Q{q.question_number} — {q.paper}
+                            </span>
+                            {q.text}
+                          </li>
+                        ))}
+                      </ul>
+
+                      {user && (
+                        <div className="border-t border-slate-100 dark:border-slate-800 pt-3">
+                          <label className="text-xs font-medium text-slate-500 block mb-2">
+                            Your Notes
+                          </label>
+                          {notes[topic.topic_name] && (
+                            <p className="text-sm bg-slate-50 dark:bg-slate-800 rounded-lg px-3 py-2 mb-2">
+                              {notes[topic.topic_name].note_text}
+                            </p>
+                          )}
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              placeholder="Add a note..."
+                              value={noteDrafts[topic.topic_name] || ''}
+                              onChange={(e) => setNoteDrafts((prev) => ({ ...prev, [topic.topic_name]: e.target.value }))}
+                              className="flex-1 text-sm border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 bg-white dark:bg-slate-900"
+                            />
+                            <Button size="sm" onClick={() => handleSaveNote(topic.topic_name)}>
+                              Save
+                            </Button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </Card>

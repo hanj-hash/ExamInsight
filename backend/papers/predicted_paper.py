@@ -12,7 +12,7 @@ def generate_predicted_paper(priority_ranked_topics, subject_name='',  papers_me
         high_mark_value = Counter(b_marks).most_common(1)[0][0] if b_marks else 9
     else:
         real_answer_count = None
-        low_mark_value, high_mark_calue = 3, 9
+        low_mark_value, high_mark_value = 3, 9
 
 
     part_a_questions = []

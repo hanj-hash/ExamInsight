@@ -3,7 +3,7 @@ import { useSearchParams, Link } from 'react-router-dom';
 import { ArrowLeft, Sparkles, Loader2, Download, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { getPredictedPaper } from '../services/api';
+import { getPredictedPaper, saveReport } from '../services/api';
 import { downloadPredictedPaper, triggerFileDownload } from '../services/api';
 import AppNav from '@/components/AppNav';
 import { useAuth } from '../context/AuthContext';
