@@ -1,3 +1,4 @@
+import { useAuth } from '../context/AuthContext';
 import { ArrowRight, TrendingUp, Upload, Brain, Target, FileText, Sparkles, Repeat } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -13,6 +14,7 @@ const stagger = {
 };
 
 function Landing() {
+  const { user, logout } = useAuth();
   return (
     <div className="min-h-screen bg-white dark:bg-navy transition-colors">
       {/* Navbar */}
@@ -33,9 +35,20 @@ function Landing() {
           <a href="#features" className="text-sm text-slate-600 dark:text-slate-300 hover:text-navy dark:hover:text-white transition">
             Features
           </a>
-          <Link to="/login" className="text-sm font-medium text-navy dark:text-white hover:text-accent transition">
-            Sign in
-          </Link>
+          {user ? (
+            <>
+              <Link to="/dashboard" className="text-sm font-medium text-navy dark:text-white hover:text-accent transition">
+                Dashboard
+              </Link>
+              <button onClick={logout} className="text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-accent transition">
+                Log out
+              </button>
+            </>
+          ) : (
+            <Link to="/login" className="text-sm font-medium text-navy dark:text-white hover:text-accent transition">
+              Sign in
+            </Link>
+          )}
           <Link to="/upload">
             <motion.span
               whileHover={{ scale: 1.03 }}
