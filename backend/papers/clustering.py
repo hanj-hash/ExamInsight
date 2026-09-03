@@ -41,7 +41,7 @@ def get_top_terms_per_cluster(questions, cluster_assignments, n_terms=5, subject
     subject_words = [w.lower() for w in subject_name.split() if len(w) > 2]
     extra_stopwords = CUSTOM_STOPWORDS + subject_words
 
-    all_stopwords = list(TfidfVectorizer(stop_words='english').get_stop_words()) + CUSTOM_STOPWORDS
+    all_stopwords = list(TfidfVectorizer(stop_words='english').get_stop_words()) + extra_stopwords
     vectorizer = TfidfVectorizer(stop_words=all_stopwords, max_features=200, ngram_range=(1, 2), min_df=1)
     vectors = vectorizer.fit_transform(texts)
     feature_names = vectorizer.get_feature_names_out()
