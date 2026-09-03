@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { getPriorityReport, saveReport, createNote, getNotes } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import AppNav from '@/components/AppNav';
 
 function PriorityReport() {
   const [searchParams] = useSearchParams();
