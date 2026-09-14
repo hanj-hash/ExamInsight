@@ -11,33 +11,48 @@ export const getMyPapers = () => {
   return api.get('/papers/my_papers/');
 };
 
-
+// --- Downloads (using dedicated /exports/ endpoints) ---
 export const downloadPredictedPaper = async (subject, format) => {
-  const response = await api.get('/papers/export_predicted_paper/', {
-    params: {subject, format},
+  const response = await api.get('/exports/predicted-paper/', {
+    params: { subject, format },
     responseType: 'blob',
   });
   return response.data;
 };
 
 export const downloadPriorityReport = async (subject, format) => {
-  const response = await api.get('/papers/export_priority_report/', {
-    params: {subject, format},
+  const response = await api.get('/exports/priority-report/', {
+    params: { subject, format },
     responseType: 'blob',
   });
   return response.data;
-}
+};
 
+export const parseBlobError = async (error) => {
+  if (error.response && error.response.data instanceof Blob) {
+    try {
+      const text = await error.response.data.text();
+      const parsed = JSON.parse(text);
+      return parsed.error || parsed.detail || 'Download failed.';
+    } catch {
+      return 'Download failed.';
+    }
+  }
+  return error.message || 'Download failed.';
+};
 
-export function triggerFileDownload(blob, filename){
+export function triggerFileDownload(blob, filename) {
+  if (!blob) return;
   const url = window.URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;
   document.body.appendChild(link);
   link.click();
-  link.remove();
-  window.URL.revokeObjectURL(url);
+  setTimeout(() => {
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  }, 150);
 }
 
 // Automatically attach the JWT token to every request if the user is logged in
@@ -126,6 +141,10 @@ export const getSavedReports = () => {
   return api.get('/saved-reports/');
 };
 
+export const deleteSavedReport = (id) => {
+  return api.delete(`/saved-reports/${id}/`);
+};
+
 export const createNote = (subject, topicName, noteText) => {
   return api.post('/notes/', { subject, topic_name: topicName, note_text: noteText });
 };
@@ -133,6 +152,10 @@ export const createNote = (subject, topicName, noteText) => {
 export const getNotes = (subject) => {
   const params = subject ? { subject } : {};
   return api.get('/notes/', { params });
+};
+
+export const deleteNote = (id) => {
+  return api.delete(`/notes/${id}/`);
 };
 
 export default api;

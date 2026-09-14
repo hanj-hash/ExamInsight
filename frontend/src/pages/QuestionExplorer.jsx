@@ -93,12 +93,12 @@ function QuestionExplorer() {
 
                   <div className="space-y-2">
                     <div>
-                      <p className="text-xs text-slate-400">{match.question_1.paper} ({match.question_1.year})</p>
+                      <p className="text-xs text-slate-400">{match.question_1.paper} ({match.question_1.year}) · {match.question_1.marks} marks</p>
                       <p className="text-sm text-navy dark:text-white">{match.question_1.text}</p>
                     </div>
                     <div className="border-t border-dashed border-slate-200 dark:border-slate-700"></div>
                     <div>
-                      <p className="text-xs text-slate-400">{match.question_2.paper} ({match.question_2.year})</p>
+                      <p className="text-xs text-slate-400">{match.question_2.paper} ({match.question_2.year}) · {match.question_2.marks} marks</p>
                       <p className="text-sm text-navy dark:text-white">{match.question_2.text}</p>
                     </div>
                   </div>

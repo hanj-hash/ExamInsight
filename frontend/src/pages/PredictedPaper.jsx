@@ -4,7 +4,7 @@ import { ArrowLeft, Sparkles, Loader2, Download, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { getPredictedPaper, saveReport } from '../services/api';
-import { downloadPredictedPaper, triggerFileDownload } from '../services/api';
+import { downloadPredictedPaper, triggerFileDownload, parseBlobError } from '../services/api';
 import AppNav from '@/components/AppNav';
 import { useAuth } from '../context/AuthContext';
 
@@ -16,11 +16,6 @@ function PredictedPaper() {
   const [error, setError] = useState('');
   const [paper, setPaper] = useState(null);
 
-
-  // useEffect(() => {
-  //   if (!subject) return;
-  //   fetchPaper();
-  // }, [subject]);
 
   const fetchPaper = async () => {
     setLoading(true);
@@ -41,24 +36,26 @@ function PredictedPaper() {
     fetchPaper();
   }, [subject]);
 
-
   const [downloading, setDownloading] = useState('');
 
   const handleDownload = async (format) => {
     setDownloading(format);
     try {
       const blob = await downloadPredictedPaper(subject, format);
-      triggerFileDownload(blob, `predicted_paper_${subject}.${format}`);
+      if (blob) {
+        triggerFileDownload(blob, `predicted_paper_${subject.replace(/\s+/g, '_')}.${format}`);
+      }
     } catch (err) {
       console.error(err);
-      alert('Download failed. Please try again.');
+      const msg = await parseBlobError(err);
+      alert(`Download failed: ${msg}`);
     } finally {
       setDownloading('');
     }
   };
 
   const [saveStatus, setSaveStatus] = useState('');
-  const { user } = useAuth(); // add this import: import { useAuth } from '../context/AuthContext';
+  const { user } = useAuth();
 
   const handleSaveReport = async () => {
     setSaveStatus('Saving...');
@@ -70,9 +67,6 @@ function PredictedPaper() {
       setSaveStatus('Failed to save.');
     }
   };
-
-  // const downloadUrl = (format) =>
-  //   `http://127.0.0.1:8000/api/papers/export_predicted_paper/?subject=${encodeURIComponent(subject)}&format=${format}`;
 
   return (
     <div className="min-h-screen bg-white dark:bg-navy transition-colors">

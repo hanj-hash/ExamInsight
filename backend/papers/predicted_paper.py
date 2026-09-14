@@ -8,23 +8,23 @@ def generate_predicted_paper(priority_ranked_topics, subject_name='',  papers_me
         b_marks = [p['part_b_marks'] for p in papers_metadata if p.get('part_b_marks')]
 
         real_answer_count = Counter(answer_counts).most_common(1)[0][0] if answer_counts else None
-        low_mark_value = Counter(a_marks).most_common(1)[0][0] if a_marks else 3
+        low_mark_value = Counter(a_marks).most_common(1)[0][0] if a_marks else 2
         high_mark_value = Counter(b_marks).most_common(1)[0][0] if b_marks else 9
     else:
         real_answer_count = None
-        low_mark_value, high_mark_value = 3, 9
+        low_mark_value, high_mark_value = 2, 9
 
 
     part_a_questions = []
     part_b_questions = []
 
-    all_marks = [q.get('marks') for topic in priority_ranked_topics for q in topic['questions'] if q.get('marks')]
-    if all_marks:
-        sorted_unique = sorted(set(all_marks))
-        low_mark_value = sorted_unique[0]
-        high_mark_value = sorted_unique[-1] if len(sorted_unique) > 1 else sorted_unique[0]
-    else:
-        low_mark_value, high_mark_value = 3, 9
+    # all_marks = [q.get('marks') for topic in priority_ranked_topics for q in topic['questions'] if q.get('marks')]
+    # if all_marks:
+    #     sorted_unique = sorted(set(all_marks))
+    #     low_mark_value = sorted_unique[0]
+    #     high_mark_value = sorted_unique[-1] if len(sorted_unique) > 1 else sorted_unique[0]
+    # else:
+    #     low_mark_value, high_mark_value = 3, 9
 
     for topic in priority_ranked_topics:
         questions = topic['questions']
@@ -53,6 +53,24 @@ def generate_predicted_paper(priority_ranked_topics, subject_name='',  papers_me
                 'priority_label': topic['priority_label']
             })
 
+    # Fallback: if we don't have enough distinct topics for Part A,
+    # pull additional 3-mark questions from topics already used (multiple per topic allowed)
+    if len(part_a_questions) < part_a_count:
+        used_texts = set(q['text'] for q in part_a_questions)
+        for topic in priority_ranked_topics:
+            if len(part_a_questions) >= part_a_count:
+                break
+            for q in topic['questions']:
+                if q.get('marks') == low_mark_value and q['text'] not in used_texts:
+                    part_a_questions.append({
+                        'topic_name': topic.get('topic_name', 'General Topic'),
+                        'text': q['text'],
+                        'priority_label': topic['priority_label']
+                    })
+                    used_texts.add(q['text'])
+                    if len(part_a_questions) >= part_a_count:
+                        break
+
     final_part_a = part_a_questions[:part_a_count]
     final_part_b = part_b_questions[:part_b_count]
 
@@ -68,7 +86,7 @@ def generate_predicted_paper(priority_ranked_topics, subject_name='',  papers_me
             'title': 'PREDICTED QUESTION PAPER',
             'subject': subject_name or 'General',
             'time': '3 Hours',
-            'max_marks': part_a_total + part_b_total
+            'max_marks': 75
         },
         'part_a': {
             'instructions': f'Answer any {answer_count} questions. Each question carries {low_mark_value} marks.',

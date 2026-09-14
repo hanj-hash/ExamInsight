@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { ArrowLeft, ChevronDown, TrendingUp, Loader2 } from 'lucide-react';
+import { ArrowLeft, ChevronDown, TrendingUp, Loader2, Download, BookmarkCheck } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { getPriorityReport, saveReport, createNote, getNotes } from '../services/api';
+import { getPriorityReport, saveReport, createNote, getNotes, downloadPriorityReport, triggerFileDownload, parseBlobError } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import AppNav from '@/components/AppNav';
 
@@ -17,6 +17,7 @@ function PriorityReport() {
   const [report, setReport] = useState(null);
   const [expanded, setExpanded] = useState(null);
   const [saveStatus, setSaveStatus] = useState('');
+  const [downloading, setDownloading] = useState('');
   const [notes, setNotes] = useState({});
   const [noteDrafts, setNoteDrafts] = useState({});
 
@@ -59,6 +60,22 @@ function PriorityReport() {
     }
   };
 
+  const handleDownload = async (format) => {
+    setDownloading(format);
+    try {
+      const blob = await downloadPriorityReport(subject, format);
+      if (blob) {
+        triggerFileDownload(blob, `priority_report_${subject.replace(/\s+/g, '_')}.${format}`);
+      }
+    } catch (err) {
+      console.error(err);
+      const msg = await parseBlobError(err);
+      alert(`Download failed: ${msg}`);
+    } finally {
+      setDownloading('');
+    }
+  };
+
   const handleSaveNote = async (topicName) => {
     const text = noteDrafts[topicName] || '';
     if (!text.trim()) return;
@@ -77,7 +94,28 @@ function PriorityReport() {
     <div className="min-h-screen bg-white dark:bg-navy transition-colors">
       <AppNav subject={subject} />
 
-      <div className="max-w-3xl mx-auto px-6 py-12">
+      <div className="flex justify-end gap-2 px-8 pt-4 max-w-3xl mx-auto">
+        {report && (
+          <>
+            <Button variant="outline" size="sm" onClick={() => handleDownload('pdf')} disabled={downloading === 'pdf'}>
+              <Download className="w-3.5 h-3.5 mr-1.5" />
+              {downloading === 'pdf' ? 'Downloading...' : 'PDF'}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => handleDownload('docx')} disabled={downloading === 'docx'}>
+              <Download className="w-3.5 h-3.5 mr-1.5" />
+              {downloading === 'docx' ? 'Downloading...' : 'Word'}
+            </Button>
+          </>
+        )}
+        {report && user && (
+          <Button variant="outline" size="sm" onClick={handleSaveReport}>
+            <BookmarkCheck className="w-3.5 h-3.5 mr-1.5" />
+            {saveStatus || 'Save Report'}
+          </Button>
+        )}
+      </div>
+
+      <div className="max-w-3xl mx-auto px-6 py-8">
         <div className="flex items-center gap-2 mb-2">
           <TrendingUp className="w-5 h-5 text-accent" />
           <h1 className="text-2xl font-extrabold text-navy dark:text-white">

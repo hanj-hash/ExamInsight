@@ -4,7 +4,7 @@ from sklearn.metrics.pairwise import cosine_similarity
 CUSTOM_STOPWORDS = [
     'explain', 'describe', 'define', 'discuss', 'write', 'note', 'notes',
     'various', 'different', 'detail', 'example', 'examples', 'following',
-    'give', 'list', 'basic', 'brief', 'briefly'
+    'give', 'list', 'basic', 'brief', 'briefly' , 'use', 'using'
 ]
 
 
@@ -44,6 +44,7 @@ def find_similar_questions(questions, threshold=0.6, subject_name=''):
                         'text': questions[i]['text'],
                         'paper': questions[i]['paper'],
                         'year': questions[i].get('year'),
+                        'marks': questions[i].get('marks'),
                         'question_number': questions[i]['question_number']
                     },
                     'question_2': {
@@ -51,6 +52,7 @@ def find_similar_questions(questions, threshold=0.6, subject_name=''):
                         'text': questions[j]['text'],
                         'paper': questions[j]['paper'],
                         'year': questions[j].get('year'),
+                        'marks': questions[i].get('marks'),
                         'question_number': questions[j]['question_number']
                     },
                     'similarity_score': round(float(score), 3)

@@ -1,7 +1,8 @@
-
+import { useState } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
+import Splash from './components/Splash';
 import Landing from './pages/Landing';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
@@ -12,9 +13,12 @@ import QuestionExplorer from './pages/QuestionExplorer';
 import StudyPlanner from './pages/StudyPlanner';
 
 function App() {
+  const [showSplash, setShowSplash] = useState(true);
+
   return (
     <ThemeProvider>
       <AuthProvider>
+        {showSplash && <Splash onFinish={() => setShowSplash(false)} />}
         <BrowserRouter>
           <Routes>
             <Route path="/" element={<Landing />} />
@@ -31,4 +35,5 @@ function App() {
     </ThemeProvider>
   );
 }
+
 export default App;
