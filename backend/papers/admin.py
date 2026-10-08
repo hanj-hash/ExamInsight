@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Paper, Question, Topic
+from .models import Paper, Question
 from .models import SavedReport, StudyNote, StudyProgress
 
 
@@ -19,7 +19,6 @@ class QuestionAdmin(admin.ModelAdmin):
     ordering = ['paper', 'question_number', 'option']
 
 
-admin.site.register(Topic)
 admin.site.register(SavedReport)
 admin.site.register(StudyNote)
 admin.site.register(StudyProgress)

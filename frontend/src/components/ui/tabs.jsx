@@ -18,12 +18,12 @@ function Tabs({
 }
 
 const tabsListVariants = cva(
-  "group/tabs-list inline-flex w-full md:w-fit items-center justify-start rounded-xl p-1 text-muted-foreground flex-wrap h-auto min-h-10 data-[variant=line]:rounded-none",
+  "group/tabs-list inline-flex w-full md:w-fit items-center justify-start rounded-2xl p-1.5 bg-slate-200/70 dark:bg-slate-800/90 border border-slate-300/70 dark:border-slate-700/80 flex-wrap h-auto min-h-11 gap-1.5 shadow-inner",
   {
     variants: {
       variant: {
-        default: "bg-muted",
-        line: "gap-1 bg-transparent",
+        default: "",
+        line: "gap-1 bg-transparent border-0 shadow-none p-0",
       },
     },
     defaultVariants: {
@@ -54,10 +54,11 @@ function TabsTrigger({
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       className={cn(
-        "relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-1.5 py-0.5 text-sm font-medium whitespace-nowrap text-foreground/60 transition-all group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 aria-disabled:pointer-events-none aria-disabled:opacity-50 dark:text-muted-foreground dark:hover:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-sm group-data-[variant=line]/tabs-list:data-active:shadow-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        "group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-active:bg-transparent dark:group-data-[variant=line]/tabs-list:data-active:border-transparent dark:group-data-[variant=line]/tabs-list:data-active:bg-transparent",
-        "data-active:bg-background data-active:text-foreground dark:data-active:border-input dark:data-active:bg-input/30 dark:data-active:text-foreground",
-        "after:absolute after:bg-foreground after:opacity-0 after:transition-opacity group-data-horizontal/tabs:after:inset-x-0 group-data-horizontal/tabs:after:bottom-[-5px] group-data-horizontal/tabs:after:h-0.5 group-data-vertical/tabs:after:inset-y-0 group-data-vertical/tabs:after:-right-1 group-data-vertical/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-active:after:opacity-100",
+        "relative inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs md:text-sm font-bold whitespace-nowrap transition-all duration-200 cursor-pointer",
+        "text-slate-600 dark:text-slate-300 hover:text-navy dark:hover:text-white hover:bg-slate-300/40 dark:hover:bg-slate-700/60",
+        "data-active:bg-white data-active:text-navy data-active:shadow-md data-active:border data-active:border-slate-200/80",
+        "dark:data-active:bg-slate-900 dark:data-active:text-white dark:data-active:border-slate-700 dark:data-active:shadow-lg",
+        "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props} />

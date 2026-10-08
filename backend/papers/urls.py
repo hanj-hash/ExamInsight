@@ -25,14 +25,13 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from .views import (
-    PaperViewSet, QuestionViewSet, TopicViewSet, 
+    PaperViewSet, QuestionViewSet,
     StudyProgressViewSet, SavedReportViewSet, StudyNoteViewSet
 )
 
 router = DefaultRouter()
 router.register(r'papers', PaperViewSet, basename='paper')
 router.register(r'questions', QuestionViewSet, basename='question')
-router.register(r'topics', TopicViewSet, basename='topic')
 router.register(r'progress', StudyProgressViewSet, basename='progress')
 router.register(r'saved-reports', SavedReportViewSet, basename='saved-reports')
 router.register(r'notes', StudyNoteViewSet, basename='notes')

@@ -12,9 +12,9 @@ from django.contrib.auth.models import AnonymousUser
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
 
-from .models import Paper, Question, Topic, StudyProgress, SavedReport, StudyNote
+from .models import Paper, Question,StudyProgress, SavedReport, StudyNote
 from .serializers import (
-    PaperSerializer, QuestionSerializer, TopicSerializer,
+    PaperSerializer, QuestionSerializer,
     StudyProgressSerializer, SavedReportSerializer, StudyNoteSerializer
 )
 from .extraction import extract_text_from_pdf, split_into_questions, clean_text, extract_answer_count
@@ -134,22 +134,35 @@ class PaperViewSet(viewsets.ModelViewSet):
             text = clean_text(text)
             questions_data = split_into_questions(text)
 
+            # Build structure metadata
+            detected_parts = sorted(list(set(str(q.get('part', 'Part A')) for q in questions_data if q.get('part'))))
+            paper.structure_metadata = {
+                'sections': detected_parts,
+                'total_questions': len(questions_data)
+            }
             paper.part_a_answer_count = extract_answer_count(text)
-            part_a_section = re.split(r'Part\s*B', text, maxsplit=1, flags=re.IGNORECASE)[0]
-            part_a_marks_match = re.search(r'carries\s+(\d+)\s+marks?', part_a_section, re.IGNORECASE)
-            paper.part_a_marks = int(part_a_marks_match.group(1)) if part_a_marks_match else None
+
+            part_a_parts = re.split(r'Part\s*B', text, maxsplit=1, flags=re.IGNORECASE)
+            if part_a_parts:
+                part_a_section = part_a_parts[0]
+                part_a_marks_match = re.search(r'(?:carries|Weight)\s+(\d+)\s*(?:marks?|each)?', part_a_section, re.IGNORECASE)
+                paper.part_a_marks = int(part_a_marks_match.group(1)) if part_a_marks_match else None
+
             paper.save()
 
             paper.questions.all().delete()
 
             created_questions = []
             for q in questions_data:
+                part_str = str(q.get('part', 'A'))[:50]
+                option_str = str(q.get('option', ''))[:10] if q.get('option') else None
+
                 question = Question.objects.create(
                     paper=paper,
                     text=q['text'],
                     question_number=q['question_number'],
-                    part=q.get('part', ''),
-                    option=q.get('option'),
+                    part=part_str,
+                    option=option_str,
                     marks=q.get('marks')
                 )
                 created_questions.append(question)
@@ -161,6 +174,8 @@ class PaperViewSet(viewsets.ModelViewSet):
             }, status=status.HTTP_200_OK)
 
         except Exception as e:
+            import traceback
+            traceback.print_exc()
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
     @action(detail=False, methods=['get'])
@@ -229,6 +244,8 @@ class PaperViewSet(viewsets.ModelViewSet):
                 'text': question_obj.text,
                 'paper': f"{question_obj.paper.title} ({question_obj.paper.year})",
                 'question_number': question_obj.question_number,
+                'part': question_obj.part,
+                'option': question_obj.option,
             }
             if include_marks:
                 entry['marks'] = question_obj.marks
@@ -344,7 +361,10 @@ class PaperViewSet(viewsets.ModelViewSet):
         ]
 
         predicted = generate_predicted_paper(
-            priority_ranked, subject_name=subject_filter or 'All Subjects', papers_metadata=papers_metadata
+            priority_ranked,
+            subject_name=subject_filter or 'All Subjects',
+            papers_metadata=papers_metadata,
+            questions_queryset=all_questions
         )
 
         return Response({'predicted_paper': predicted})
@@ -465,7 +485,10 @@ class PaperViewSet(viewsets.ModelViewSet):
         ]
 
         predicted = generate_predicted_paper(
-            priority_ranked, subject_name=subject_filter or 'All Subjects', papers_metadata=papers_metadata
+            priority_ranked,
+            subject_name=subject_filter or 'All Subjects',
+            papers_metadata=papers_metadata,
+            questions_queryset=all_questions
         )
         filename_subject = (subject_filter or 'all_subjects').replace(' ', '_')
 
@@ -496,15 +519,65 @@ class PaperViewSet(viewsets.ModelViewSet):
         papers = Paper.objects.filter(user=request.user)
         return Response(PaperSerializer(papers, many=True).data)
 
+    @action(detail=False, methods=['post'])
+    def delete_subject(self, request):
+        """
+        POST /api/papers/delete_subject/
+        Body: { "subject": "ML" }
+        Deletes all papers and associated saved reports/notes for this subject owned by the user.
+        """
+        subject = request.data.get('subject', '').strip()
+        if not subject:
+            return Response({'error': 'Subject is required'}, status=400)
+
+        user, session_key = self._get_owner_identity(request)
+        if user:
+            papers = Paper.objects.filter(user=user, subject__iexact=subject)
+            reports = SavedReport.objects.filter(user=user, subject__iexact=subject)
+            notes = StudyNote.objects.filter(user=user, subject__iexact=subject)
+        else:
+            papers = Paper.objects.filter(session_key=session_key, subject__iexact=subject)
+            reports = SavedReport.objects.none()
+            notes = StudyNote.objects.none()
+
+        count = papers.count()
+        papers.delete()
+        reports.delete()
+        notes.delete()
+
+        return Response({'message': f'Deleted subject {subject} ({count} papers removed)'})
+
+    @action(detail=False, methods=['post'])
+    def rename_subject(self, request):
+        """
+        POST /api/papers/rename_subject/
+        Body: { "old_subject": "ML", "new_subject": "Machine Learning" }
+        Renames all paper, report, note, and progress entries for this subject.
+        """
+        old_subject = request.data.get('old_subject', '').strip()
+        new_subject = request.data.get('new_subject', '').strip()
+
+        if not old_subject or not new_subject:
+            return Response({'error': 'old_subject and new_subject are required'}, status=400)
+
+        user, session_key = self._get_owner_identity(request)
+        if user:
+            Paper.objects.filter(user=user, subject__iexact=old_subject).update(subject=new_subject)
+            SavedReport.objects.filter(user=user, subject__iexact=old_subject).update(subject=new_subject)
+            StudyNote.objects.filter(user=user, subject__iexact=old_subject).update(subject=new_subject)
+            StudyProgress.objects.filter(user=user, subject__iexact=old_subject).update(subject=new_subject)
+        else:
+            Paper.objects.filter(session_key=session_key, subject__iexact=old_subject).update(subject=new_subject)
+            StudyProgress.objects.filter(session_key=session_key, subject__iexact=old_subject).update(subject=new_subject)
+
+        return Response({'message': f'Subject renamed from {old_subject} to {new_subject}'})
+
 
 class QuestionViewSet(viewsets.ModelViewSet):
     queryset = Question.objects.all()
     serializer_class = QuestionSerializer
 
 
-class TopicViewSet(viewsets.ModelViewSet):
-    queryset = Topic.objects.all()
-    serializer_class = TopicSerializer
 
 
 class StudyProgressViewSet(viewsets.ViewSet):
@@ -585,52 +658,6 @@ class StudyNoteViewSet(viewsets.ModelViewSet):
         serializer.save(user=self.request.user)
 
 
-# def _get_export_questions_and_user(request):
-#     subject_filter = (request.query_params.get('subject') if hasattr(request, 'query_params') else request.GET.get('subject'))
-#     file_format = ((request.query_params.get('format') if hasattr(request, 'query_params') else request.GET.get('format')) or 'pdf').lower()
-
-#     user = None
-#     if hasattr(request, 'user') and request.user and request.user.is_authenticated:
-#         user = request.user
-#     else:
-#         token = request.query_params.get('token') if hasattr(request, 'query_params') else request.GET.get('token')
-#         if token:
-#             try:
-#                 jwt_auth = JWTAuthentication()
-#                 validated_token = jwt_auth.get_validated_token(token)
-#                 user = jwt_auth.get_user(validated_token)
-#             except Exception:
-#                 pass
-
-#     if user:
-#         owned_papers = Paper.objects.filter(user=user)
-#     else:
-#         if not request.session.session_key:
-#             request.session.create()
-#         owned_papers = Paper.objects.filter(session_key=request.session.session_key)
-
-#     all_questions = None
-#     if subject_filter:
-#         sub_clean = subject_filter.strip()
-#         filtered = owned_papers.filter(subject__icontains=sub_clean)
-#         qs = Question.objects.filter(paper__in=filtered)
-#         if qs.exists():
-#             all_questions = qs
-#         else:
-#             subject_papers = Paper.objects.filter(subject__icontains=sub_clean)
-#             qs = Question.objects.filter(paper__in=subject_papers)
-#             if qs.exists():
-#                 all_questions = qs
-
-#     if not all_questions:
-#         qs = Question.objects.filter(paper__in=owned_papers)
-#         if qs.exists():
-#             all_questions = qs
-#         else:
-#             all_questions = Question.objects.all()
-
-#     return all_questions, subject_filter, file_format
-
 def _get_export_questions_and_user(request):
     subject_filter = (
         request.query_params.get('subject') 
@@ -678,144 +705,6 @@ def _get_export_questions_and_user(request):
 
     return all_questions, subject_filter, file_format
 
-# @api_view(['GET'])
-# @authentication_classes([])
-# @permission_classes([AllowAny])
-# def download_predicted_paper_plain(request):
-#     all_questions, subject_filter, file_format = _get_export_questions_and_user(request)
-    
-#     if not all_questions or not all_questions.exists():
-#         return JsonResponse({'error': 'No questions available for this subject'}, status=400)
-
-#     questions_by_id = {q.id: q for q in all_questions.select_related('paper')}
-#     questions_data = [{'id': q.id, 'text': q.text} for q in questions_by_id.values()]
-#     cluster_assignments = cluster_questions(questions_data, subject_name=subject_filter or '')
-#     cluster_terms = get_top_terms_per_cluster(questions_data, cluster_assignments, subject_name=subject_filter or '')
-
-#     clusters_output = {}
-#     for assignment in cluster_assignments:
-#         cluster_id = assignment['cluster']
-#         question_obj = questions_by_id.get(assignment['id'])
-#         if not question_obj:
-#             continue
-
-#         if cluster_id not in clusters_output:
-#             clusters_output[cluster_id] = {
-#                 'cluster_id': cluster_id,
-#                 'topic_name': generate_topic_name(cluster_terms.get(cluster_id, [])),
-#                 'top_terms': cluster_terms.get(cluster_id, []),
-#                 'questions': []
-#             }
-
-#         clusters_output[cluster_id]['questions'].append({
-#             'id': question_obj.id,
-#             'text': question_obj.text,
-#             'paper': f"{question_obj.paper.title} ({question_obj.paper.year})",
-#             'question_number': question_obj.question_number,
-#             'marks': question_obj.marks,
-#             'difficulty': question_obj.difficulty
-#         })
-
-#     priority_ranked = calculate_topic_priority(list(clusters_output.values()))
-
-#     papers_metadata = list(all_questions.values(
-#         'paper__part_a_answer_count', 'paper__part_a_marks', 'paper__part_b_marks'
-#     ).distinct())
-#     papers_metadata = [
-#         {'part_a_answer_count': p['paper__part_a_answer_count'],
-#          'part_a_marks': p['paper__part_a_marks'],
-#          'part_b_marks': p['paper__part_b_marks']}
-#         for p in papers_metadata
-#     ]
-
-#     predicted = generate_predicted_paper(
-#         priority_ranked, subject_name=subject_filter or 'All Subjects', papers_metadata=papers_metadata
-#     )
-#     filename_subject = (subject_filter or 'all_subjects').replace(' ', '_')
-
-#     if file_format == 'docx':
-#         buffer = generate_predicted_paper_docx(predicted)
-#         response = HttpResponse(
-#             buffer.getvalue(),
-#             content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-#         )
-#         response['Content-Disposition'] = f'attachment; filename="predicted_paper_{filename_subject}.docx"'
-#         return response
-#     else:
-#         buffer = generate_predicted_paper_pdf(predicted)
-#         response = HttpResponse(
-#             buffer.getvalue(),
-#             content_type='application/pdf'
-#         )
-#         response['Content-Disposition'] = f'attachment; filename="predicted_paper_{filename_subject}.pdf"'
-#         return response
-
-
-# @api_view(['GET'])
-# @authentication_classes([])
-# @permission_classes([AllowAny])
-# def download_priority_report_plain(request):
-#     all_questions, subject_filter, file_format = _get_export_questions_and_user(request)
-#     if not all_questions or not all_questions.exists():
-#         return JsonResponse({'error': 'No questions available for this subject'}, status=400)
-
-#     questions_by_id = {q.id: q for q in all_questions.select_related('paper')}
-#     questions_data = [{'id': q.id, 'text': q.text} for q in questions_by_id.values()]
-#     cluster_assignments = cluster_questions(questions_data, subject_name=subject_filter or '')
-#     cluster_terms = get_top_terms_per_cluster(questions_data, cluster_assignments, subject_name=subject_filter or '')
-
-#     clusters_output = {}
-#     for assignment in cluster_assignments:
-#         cluster_id = assignment['cluster']
-#         question_obj = questions_by_id.get(assignment['id'])
-#         if not question_obj:
-#             continue
-
-#         if cluster_id not in clusters_output:
-#             clusters_output[cluster_id] = {
-#                 'cluster_id': cluster_id,
-#                 'topic_name': generate_topic_name(cluster_terms.get(cluster_id, [])),
-#                 'top_terms': cluster_terms.get(cluster_id, []),
-#                 'questions': []
-#             }
-
-#         clusters_output[cluster_id]['questions'].append({
-#             'id': question_obj.id,
-#             'text': question_obj.text,
-#             'paper': f"{question_obj.paper.title} ({question_obj.paper.year})",
-#             'question_number': question_obj.question_number,
-#             'marks': question_obj.marks,
-#             'difficulty': question_obj.difficulty
-#         })
-
-#     priority_ranked = calculate_topic_priority(list(clusters_output.values()))
-
-#     report_data = {
-#         'subject_filter': subject_filter or 'All Subjects',
-#         'total_questions': sum(t['total_questions'] for t in priority_ranked),
-#         'num_topics': len(priority_ranked),
-#         'priority_ranked_topics': priority_ranked
-#     }
-#     filename_subject = (subject_filter or 'all_subjects').replace(' ', '_')
-
-#     if file_format == 'docx':
-#         buffer = generate_priority_report_docx(report_data)
-#         response = HttpResponse(
-#             buffer.getvalue(),
-#             content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-#         )
-#         response['Content-Disposition'] = f'attachment; filename="priority_report_{filename_subject}.docx"'
-#         return response
-#     else:
-#         buffer = generate_priority_report_pdf(report_data)
-#         response = HttpResponse(
-#             buffer.getvalue(),
-#             content_type='application/pdf'
-#         )
-#         response['Content-Disposition'] = f'attachment; filename="priority_report_{filename_subject}.pdf"'
-#         return response
-
-
 @csrf_exempt
 def download_predicted_paper_plain(request):
     all_questions, subject_filter, file_format = _get_export_questions_and_user(request)
@@ -849,6 +738,8 @@ def download_predicted_paper_plain(request):
                 'text': question_obj.text,
                 'paper': f"{question_obj.paper.title} ({question_obj.paper.year})",
                 'question_number': question_obj.question_number,
+                'part': question_obj.part,
+                'option': question_obj.option,
                 'marks': question_obj.marks,
                 'difficulty': question_obj.difficulty
             })
@@ -866,7 +757,10 @@ def download_predicted_paper_plain(request):
         ]
 
         predicted = generate_predicted_paper(
-            priority_ranked, subject_name=subject_filter or 'All Subjects', papers_metadata=papers_metadata
+            priority_ranked,
+            subject_name=subject_filter or 'All Subjects',
+            papers_metadata=papers_metadata,
+            questions_queryset=all_questions
         )
         filename_subject = (subject_filter or 'all_subjects').replace(' ', '_')
 
@@ -957,3 +851,20 @@ def download_priority_report_plain(request):
             
     except Exception as e:
         return JsonResponse({'error': str(e)}, status=500)
+
+def clean_extracted_question_text(text):
+    # Remove inline sub-question markers like "4. a)" embedded in text
+    cleaned = re.sub(r'\d+\.\s*[a-b]\)', '', text)
+    # Normalize spaces
+    return ' '.join(cleaned.split())
+
+@action(detail=False, methods=['GET'])
+def predicted_paper(self, request):
+    # Fetch questions for subject
+    subject = request.query_params.get('subject', '')
+    all_questions = self._get_subject_questions(subject)
+
+    # Generate freshly randomized paper structure
+    paper_data = generate_predicted_paper_data(all_questions, subject_name=subject)
+    
+    return Response(paper_data)

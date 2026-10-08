@@ -28,11 +28,13 @@ def find_similar_questions(questions, threshold=0.6, subject_name=''):
 
     for i in range(len(questions)):
         for j in range(i + 1, len(questions)):
+            # Do not compare questions from the exact same paper
+            if questions[i]['paper'] == questions[j]['paper']:
+                continue
+
             score = similarity_matrix[i][j]
 
             if score >= threshold:
-                # Avoid flagging a question as "duplicate" of itself across identical re-uploads
-                # (same paper name + same question number = likely literal duplicate, still valid to show)
                 pair_key = tuple(sorted([questions[i]['id'], questions[j]['id']]))
                 if pair_key in seen_pairs:
                     continue

@@ -158,4 +158,12 @@ export const deleteNote = (id) => {
   return api.delete(`/notes/${id}/`);
 };
 
+export const deleteSubject = (subject) => {
+  return api.post('/papers/delete_subject/', { subject });
+};
+
+export const renameSubject = (oldSubject, newSubject) => {
+  return api.post('/papers/rename_subject/', { old_subject: oldSubject, new_subject: newSubject });
+};
+
 export default api;

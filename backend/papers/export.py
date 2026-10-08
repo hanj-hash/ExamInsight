@@ -27,20 +27,42 @@ def clean_docx_text(text):
     # Strip illegal control characters for docx
     return re.sub(r'[\x00-\x08\x0B\x0C\x0E-\x1F]', '', str(text))
 
+from reportlab.graphics.shapes import Drawing, Rect, PolyLine, Polygon, Group
+
 def get_pdf_brand_header(styles):
-    #Renders ExamInsight brand text matching the website logo styling.
-    logo_style = ParagraphStyle(
-        'BrandLogo',
+    """Renders ExamInsight brand logo (navy rounded icon with white arrow + ExamInsight text)."""
+    # Create the icon drawing (24x24 pt rounded navy square with white trending arrow)
+    d = Drawing(24, 24)
+    # Dark navy rounded background
+    d.add(Rect(0, 0, 24, 24, rx=6, ry=6, fillColor=colors.HexColor('#0f172a'), strokeColor=None))
+    # White trending arrow up (perfect 45-degree angles)
+    d.add(PolyLine([4, 9, 10, 15, 14, 11, 20, 17], strokeColor=colors.white, strokeWidth=2.2, strokeLineCap=1, strokeLineJoin=1))
+    
+    # Arrowhead triangle anchored perfectly at the end point (20, 17)
+    d.add(Polygon([15, 17, 20, 17, 20, 12], fillColor=colors.white, strokeColor=colors.white, strokeWidth=1))
+
+    text_style = ParagraphStyle(
+        'BrandLogoText',
         parent=styles['Normal'],
-        alignment=1,
-        fontSize=20,
-        leading=24,
-        fontName='Helvetica-Bold',
-        spaceAfter=6
+        fontSize=18,
+        leading=20,
+        fontName='Helvetica-Bold'
     )
-    # Renders "Exam" in dark navy (#0f172a) and "Insight" in accent red/pink (#f43f5e)
-    brand_text = '<font color="#0f172a">Exam</font><font color="#f43f5e">Insight</font>'
-    return Paragraph(brand_text, logo_style)
+    brand_text = Paragraph('<font color="#0f172a">Exam</font><font color="#dc2626">Insight</font>', text_style)
+
+    # Table to center icon + text together
+    table = Table([[d, brand_text]], colWidths=[28, None])
+    table.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 4),
+        ('TOPPADDING', (0, 0), (-1, -1), 0),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
+    ]))
+    table.hAlign = 'CENTER'
+    return table
+
 
 
 # ============ PREDICTED PAPER EXPORTS ============
@@ -50,20 +72,19 @@ def generate_predicted_paper_pdf(predicted_paper_data):
     doc = SimpleDocTemplate(
         buffer,
         pagesize=A4,
-        topMargin=0.5*inch,
-        bottomMargin=0.5*inch,
-        leftMargin=0.6*inch,
-        rightMargin=0.6*inch
+        topMargin=0.4*inch,
+        bottomMargin=0.4*inch,
+        leftMargin=0.5*inch,
+        rightMargin=0.5*inch
     )
     styles = getSampleStyleSheet()
 
-    title_style = ParagraphStyle('TitleCustom', parent=styles['Heading1'], alignment=1, fontSize=15, spaceAfter=4, textColor=colors.HexColor('#0f172a'))
-    subj_style = ParagraphStyle('SubjCustom', parent=styles['Normal'], alignment=1, fontSize=12, leading=14, textColor=colors.HexColor('#334155'))
-    center_style = ParagraphStyle('CenterCustom', parent=styles['Normal'], alignment=1, fontSize=10, textColor=colors.HexColor('#475569'))
-    heading_part_style = ParagraphStyle('PartHeading', parent=styles['Heading2'], alignment=1, fontSize=13, spaceBefore=8, spaceAfter=4, textColor=colors.HexColor('#0f172a'))
-    instr_style = ParagraphStyle('InstrCustom', parent=styles['Italic'], alignment=1, fontSize=9, textColor=colors.HexColor('#64748b'), spaceAfter=8)
-    q_style = ParagraphStyle('QuestionCustom', parent=styles['Normal'], spaceAfter=8, fontSize=10, leading=14, textColor=colors.HexColor('#1e293b'))
-
+    title_style = ParagraphStyle('TitleCustom', parent=styles['Heading1'], alignment=1, fontSize=14, leading=16, spaceAfter=2, textColor=colors.HexColor('#0f172a'))
+    subj_style = ParagraphStyle('SubjCustom', parent=styles['Normal'], alignment=1, fontSize=11, leading=13, textColor=colors.HexColor('#334155'))
+    center_style = ParagraphStyle('CenterCustom', parent=styles['Normal'], alignment=1, fontSize=9.5, leading=12, textColor=colors.HexColor('#475569'))
+    heading_part_style = ParagraphStyle('PartHeading', parent=styles['Heading2'], alignment=1, fontSize=12, leading=14, spaceBefore=4, spaceAfter=2, textColor=colors.HexColor('#0f172a'))
+    instr_style = ParagraphStyle('InstrCustom', parent=styles['Italic'], alignment=1, fontSize=8.5, leading=11, textColor=colors.HexColor('#64748b'), spaceAfter=4)
+    q_style = ParagraphStyle('QuestionCustom', parent=styles['Normal'], spaceAfter=4, fontSize=9.5, leading=13, textColor=colors.HexColor('#1e293b'))
 
     elements = []
 
@@ -74,40 +95,59 @@ def generate_predicted_paper_pdf(predicted_paper_data):
 
     elements.append(Paragraph(f"<b>{clean_pdf_text(header['title'])}</b>", title_style))
     elements.append(Paragraph(clean_pdf_text(header['subject']), subj_style))
-    elements.append(Spacer(1, 4))
+    elements.append(Spacer(1, 2))
     elements.append(Paragraph(f"<b>Time:</b> {clean_pdf_text(header['time'])} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <b>Maximum Marks:</b> {header['max_marks']}", center_style))
-    elements.append(Spacer(1, 8))
-    elements.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor('#cbd5e1'), spaceBefore=2, spaceAfter=10))
+    elements.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor('#cbd5e1'), spaceBefore=4, spaceAfter=6))
 
-    # Part A
-    part_a = predicted_paper_data['part_a']
-    elements.append(Paragraph("<b>PART A</b>", heading_part_style))
-    elements.append(Paragraph(clean_pdf_text(part_a['instructions']), instr_style))
+    # Dynamic Sections or Part A / Part B fallback
+    sections_list = predicted_paper_data.get('sections')
+    if sections_list:
+        for section in sections_list:
+            elements.append(Paragraph(f"<b>{clean_pdf_text(section['name']).upper()}</b>", heading_part_style))
+            elements.append(Paragraph(clean_pdf_text(section['instructions']), instr_style))
 
-    for q in part_a['questions']:
-        text = clean_pdf_text(q['text'])
-        elements.append(Paragraph(f"<b>{q['question_number']}.</b> {text}", q_style))
+            for q in section['questions']:
+                if 'option_a_text' in q and 'option_b_text' in q:
+                    a_text = clean_pdf_text(q['option_a_text'])
+                    b_text = clean_pdf_text(q['option_b_text'])
+                    elements.append(Paragraph(f"<b>{q['question_number']}. a)</b> {a_text}", q_style))
+                    elements.append(Paragraph("<b>OR</b>", ParagraphStyle('CenterOR', parent=styles['Normal'], alignment=1, fontSize=8.5, textColor=colors.HexColor('#94a3b8'), spaceBefore=1, spaceAfter=1)))
+                    elements.append(Paragraph(f"&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<b>b)</b> {b_text}", q_style))
+                    elements.append(Spacer(1, 2))
+                else:
+                    text = clean_pdf_text(q.get('text', ''))
+                    elements.append(Paragraph(f"<b>{q['question_number']}.</b> {text}", q_style))
 
-    elements.append(Spacer(1, 4))
-    elements.append(Paragraph(f"<i>{clean_pdf_text(part_a['marks_summary'])}</i>", ParagraphStyle('RightA', parent=styles['Normal'], alignment=2, fontSize=9, textColor=colors.HexColor('#64748b'))))
-    elements.append(Spacer(1, 12))
-    elements.append(HRFlowable(width="100%", thickness=0.5, color=colors.HexColor('#e2e8f0'), spaceBefore=4, spaceAfter=10))
+            elements.append(Paragraph(f"<i>{clean_pdf_text(section.get('marks_summary', ''))}</i>", ParagraphStyle('RightSec', parent=styles['Normal'], alignment=2, fontSize=8.5, textColor=colors.HexColor('#64748b'), spaceAfter=4)))
+            elements.append(HRFlowable(width="100%", thickness=0.5, color=colors.HexColor('#e2e8f0'), spaceBefore=2, spaceAfter=6))
+    else:
+        # Part A
+        part_a = predicted_paper_data['part_a']
+        elements.append(Paragraph("<b>PART A</b>", heading_part_style))
+        elements.append(Paragraph(clean_pdf_text(part_a['instructions']), instr_style))
 
-    # Part B
-    part_b = predicted_paper_data['part_b']
-    elements.append(Paragraph("<b>PART B</b>", heading_part_style))
-    elements.append(Paragraph(clean_pdf_text(part_b['instructions']), instr_style))
+        for q in part_a['questions']:
+            text = clean_pdf_text(q['text'])
+            elements.append(Paragraph(f"<b>{q['question_number']}.</b> {text}", q_style))
 
-    for q in part_b['questions']:
-        a_text = clean_pdf_text(q['option_a_text'])
-        b_text = clean_pdf_text(q['option_b_text'])
-        elements.append(Paragraph(f"<b>{q['question_number']}. a)</b> {a_text}", q_style))
-        elements.append(Paragraph("<b>OR</b>", ParagraphStyle('CenterOR', parent=styles['Normal'], alignment=1, fontSize=9, textColor=colors.HexColor('#94a3b8'), spaceAfter=4)))
-        elements.append(Paragraph(f"&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<b>b)</b> {b_text}", q_style))
-        elements.append(Spacer(1, 4))
+        elements.append(Paragraph(f"<i>{clean_pdf_text(part_a['marks_summary'])}</i>", ParagraphStyle('RightA', parent=styles['Normal'], alignment=2, fontSize=8.5, textColor=colors.HexColor('#64748b'), spaceAfter=4)))
+        elements.append(HRFlowable(width="100%", thickness=0.5, color=colors.HexColor('#e2e8f0'), spaceBefore=2, spaceAfter=6))
 
-    elements.append(Spacer(1, 4))
-    elements.append(Paragraph(f"<i>{clean_pdf_text(part_b['marks_summary'])}</i>", ParagraphStyle('RightB', parent=styles['Normal'], alignment=2, fontSize=9, textColor=colors.HexColor('#64748b'))))
+        # Part B
+        part_b = predicted_paper_data['part_b']
+        elements.append(Paragraph("<b>PART B</b>", heading_part_style))
+        elements.append(Paragraph(clean_pdf_text(part_b['instructions']), instr_style))
+
+        for q in part_b['questions']:
+            a_text = clean_pdf_text(q.get('option_a_text', q.get('text', '')))
+            b_text = clean_pdf_text(q.get('option_b_text', ''))
+            elements.append(Paragraph(f"<b>{q['question_number']}. a)</b> {a_text}", q_style))
+            if b_text:
+                elements.append(Paragraph("<b>OR</b>", ParagraphStyle('CenterOR', parent=styles['Normal'], alignment=1, fontSize=8.5, textColor=colors.HexColor('#94a3b8'), spaceBefore=1, spaceAfter=1)))
+                elements.append(Paragraph(f"&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<b>b)</b> {b_text}", q_style))
+            elements.append(Spacer(1, 2))
+
+        elements.append(Paragraph(f"<i>{clean_pdf_text(part_b['marks_summary'])}</i>", ParagraphStyle('RightB', parent=styles['Normal'], alignment=2, fontSize=8.5, textColor=colors.HexColor('#64748b'), spaceBefore=2)))
 
     doc.build(elements)
     buffer.seek(0)
@@ -118,85 +158,141 @@ def generate_predicted_paper_docx(predicted_paper_data):
     doc = Document()
     header = predicted_paper_data['header']
 
+    # Compact page margins
+    sections = doc.sections
+    for section in sections:
+        section.top_margin = Inches(0.5)
+        section.bottom_margin = Inches(0.5)
+        section.left_margin = Inches(0.6)
+        section.right_margin = Inches(0.6)
+
     # Styled ExamInsight Header for DOCX
     brand_p = doc.add_paragraph()
     brand_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    brand_p.paragraph_format.space_after = Pt(2)
     
     run_exam = brand_p.add_run("Exam")
     run_exam.bold = True
-    run_exam.font.size = Pt(22)
+    run_exam.font.size = Pt(20)
     run_exam.font.color.rgb = RGBColor(15, 23, 42)    # Dark Navy (#0f172a)
     
     run_insight = brand_p.add_run("Insight")
     run_insight.bold = True
-    run_insight.font.size = Pt(22)
-    run_insight.font.color.rgb = RGBColor(244, 63, 94)  # Accent Rose/Pink (#f43f5e)
+    run_insight.font.size = Pt(20)
+    run_insight.font.color.rgb = RGBColor(220, 38, 38)  # Accent Red (#dc2626)
 
     title = doc.add_paragraph()
     title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    title.paragraph_format.space_after = Pt(2)
     run = title.add_run(clean_docx_text(header['title']))
     run.bold = True
-    run.font.size = Pt(16)
+    run.font.size = Pt(14)
 
     subject = doc.add_paragraph()
     subject.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    subject.add_run(clean_docx_text(header['subject'])).font.size = Pt(13)
+    subject.paragraph_format.space_after = Pt(2)
+    subject.add_run(clean_docx_text(header['subject'])).font.size = Pt(11)
 
     meta = doc.add_paragraph()
     meta.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    meta.add_run(f"Time: {clean_docx_text(header['time'])}         Maximum Marks: {header['max_marks']}")
+    meta.paragraph_format.space_after = Pt(6)
+    meta.add_run(f"Time: {clean_docx_text(header['time'])}         Maximum Marks: {header['max_marks']}").font.size = Pt(9.5)
 
-    doc.add_paragraph()
+    sections_list = predicted_paper_data.get('sections')
+    if sections_list:
+        for sec in sections_list:
+            sec_heading = doc.add_paragraph()
+            sec_heading.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            sec_heading.paragraph_format.space_before = Pt(4)
+            sec_heading.paragraph_format.space_after = Pt(2)
+            sec_heading.add_run(clean_docx_text(sec['name']).upper()).bold = True
 
-    # Part A
-    part_a = predicted_paper_data['part_a']
-    part_a_heading = doc.add_paragraph()
-    part_a_heading.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    part_a_heading.add_run("PART A").bold = True
+            instr = doc.add_paragraph()
+            instr.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            instr.paragraph_format.space_after = Pt(4)
+            instr.add_run(clean_docx_text(sec['instructions'])).italic = True
 
-    instr = doc.add_paragraph()
-    instr.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    instr.add_run(clean_docx_text(part_a['instructions'])).italic = True
+            for q in sec['questions']:
+                if 'option_a_text' in q and 'option_b_text' in q:
+                    p1 = doc.add_paragraph()
+                    p1.paragraph_format.space_after = Pt(1)
+                    p1.add_run(f"{q['question_number']}. a) {clean_docx_text(q['option_a_text'])}")
 
-    doc.add_paragraph()
+                    or_p = doc.add_paragraph()
+                    or_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                    or_p.paragraph_format.space_before = Pt(1)
+                    or_p.paragraph_format.space_after = Pt(1)
+                    or_p.add_run("OR").italic = True
 
-    for q in part_a['questions']:
-        p = doc.add_paragraph()
-        p.add_run(f"{q['question_number']}. {clean_docx_text(q['text'])}")
+                    p2 = doc.add_paragraph()
+                    p2.paragraph_format.space_after = Pt(3)
+                    p2.add_run(f"      b) {clean_docx_text(q['option_b_text'])}")
+                else:
+                    p = doc.add_paragraph()
+                    p.paragraph_format.space_after = Pt(3)
+                    p.add_run(f"{q['question_number']}. {clean_docx_text(q.get('text', ''))}")
 
-    marks_p = doc.add_paragraph()
-    marks_p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    marks_p.add_run(clean_docx_text(part_a['marks_summary'])).italic = True
+            marks_p = doc.add_paragraph()
+            marks_p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+            marks_p.paragraph_format.space_after = Pt(6)
+            marks_p.add_run(clean_docx_text(sec.get('marks_summary', ''))).italic = True
+    else:
+        # Part A
+        part_a = predicted_paper_data['part_a']
+        part_a_heading = doc.add_paragraph()
+        part_a_heading.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        part_a_heading.paragraph_format.space_before = Pt(4)
+        part_a_heading.paragraph_format.space_after = Pt(2)
+        part_a_heading.add_run("PART A").bold = True
 
-    doc.add_paragraph()
+        instr = doc.add_paragraph()
+        instr.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        instr.paragraph_format.space_after = Pt(4)
+        instr.add_run(clean_docx_text(part_a['instructions'])).italic = True
 
-    # Part B
-    part_b = predicted_paper_data['part_b']
-    part_b_heading = doc.add_paragraph()
-    part_b_heading.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    part_b_heading.add_run("PART B").bold = True
+        for q in part_a['questions']:
+            p = doc.add_paragraph()
+            p.paragraph_format.space_after = Pt(3)
+            p.add_run(f"{q['question_number']}. {clean_docx_text(q['text'])}")
 
-    instr_b = doc.add_paragraph()
-    instr_b.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    instr_b.add_run(clean_docx_text(part_b['instructions'])).italic = True
+        marks_p = doc.add_paragraph()
+        marks_p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        marks_p.paragraph_format.space_after = Pt(6)
+        marks_p.add_run(clean_docx_text(part_a['marks_summary'])).italic = True
 
-    doc.add_paragraph()
+        # Part B
+        part_b = predicted_paper_data['part_b']
+        part_b_heading = doc.add_paragraph()
+        part_b_heading.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        part_b_heading.paragraph_format.space_before = Pt(6)
+        part_b_heading.paragraph_format.space_after = Pt(2)
+        part_b_heading.add_run("PART B").bold = True
 
-    for q in part_b['questions']:
-        p1 = doc.add_paragraph()
-        p1.add_run(f"{q['question_number']}. a) {clean_docx_text(q['option_a_text'])}")
+        instr_b = doc.add_paragraph()
+        instr_b.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        instr_b.paragraph_format.space_after = Pt(4)
+        instr_b.add_run(clean_docx_text(part_b['instructions'])).italic = True
 
-        or_p = doc.add_paragraph()
-        or_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        or_p.add_run("OR").italic = True
+        for q in part_b['questions']:
+            p1 = doc.add_paragraph()
+            p1.paragraph_format.space_after = Pt(1)
+            p1.add_run(f"{q['question_number']}. a) {clean_docx_text(q.get('option_a_text', q.get('text', '')))}")
 
-        p2 = doc.add_paragraph()
-        p2.add_run(f"      b) {clean_docx_text(q['option_b_text'])}")
-        doc.add_paragraph()
+            if 'option_b_text' in q:
+                or_p = doc.add_paragraph()
+                or_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                or_p.paragraph_format.space_before = Pt(1)
+                or_p.paragraph_format.space_after = Pt(1)
+                or_p.add_run("OR").italic = True
 
-    marks_p2 = doc.add_paragraph()
-    marks_p2.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    marks_p2.add_run(clean_docx_text(part_b['marks_summary'])).italic = True
+                p2 = doc.add_paragraph()
+                p2.paragraph_format.space_after = Pt(3)
+                p2.add_run(f"      b) {clean_docx_text(q['option_b_text'])}")
+
+        marks_p2 = doc.add_paragraph()
+        marks_p2.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        marks_p2.paragraph_format.space_after = Pt(4)
+        marks_p2.add_run(clean_docx_text(part_b['marks_summary'])).italic = True
 
     buffer = io.BytesIO()
     doc.save(buffer)

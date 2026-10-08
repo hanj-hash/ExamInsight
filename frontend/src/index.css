@@ -1,10 +1,173 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-navy: #0f172a;
-  --color-accent: #dc2626;
+  --color-navy: #0a0f1e;
+  --color-navy-light: #111827;
+  --color-accent: #e11d48;
+  --color-accent-light: #fb7185;
+  --color-accent-glow: #f43f5e;
+  --color-violet: #7c3aed;
+  --color-violet-light: #a78bfa;
+  --color-amber: #f59e0b;
+  --color-emerald: #10b981;
   --color-slate-custom: #64748b;
-  --font-sans: "Inter", sans-serif;
+  --font-sans: 'Plus Jakarta Sans', 'Inter', sans-serif;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Premium Glassmorphism utility */
+.glass {
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.glass-dark {
+  background: rgba(10, 15, 30, 0.7);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* Neon glow effects */
+.glow-rose {
+  box-shadow: 0 0 20px rgba(225, 29, 72, 0.35), 0 0 60px rgba(225, 29, 72, 0.15);
+}
+
+.glow-violet {
+  box-shadow: 0 0 20px rgba(124, 58, 237, 0.35), 0 0 60px rgba(124, 58, 237, 0.15);
+}
+
+/* Animated gradient border */
+@keyframes border-glow {
+  0%, 100% { border-color: rgba(225, 29, 72, 0.5); }
+  50% { border-color: rgba(124, 58, 237, 0.5); }
+}
+
+.border-animated {
+  animation: border-glow 3s ease-in-out infinite;
+}
+
+/* Shimmer animation */
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(255,255,255,0) 0%,
+    rgba(255,255,255,0.08) 50%,
+    rgba(255,255,255,0) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 2s infinite;
+}
+
+/* Priority badge glow */
+.badge-high {
+  background: linear-gradient(135deg, #7f1d1d, #991b1b);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.2);
+}
+
+.badge-medium {
+  background: linear-gradient(135deg, #78350f, #92400e);
+  color: #fcd34d;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.15);
+}
+
+.badge-low {
+  background: linear-gradient(135deg, #1e3a5f, #1e40af);
+  color: #93c5fd;
+  border: 1px solid rgba(59, 130, 246, 0.3);
+}
+
+/* Smooth scroll anchor offset */
+[id] {
+  scroll-margin-top: 72px;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0a0f1e;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(225, 29, 72, 0.4);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(225, 29, 72, 0.7);
+}
+
+/* Topic card hover lift */
+.topic-card {
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.topic-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 40px rgba(0,0,0,0.3), 0 0 20px rgba(225, 29, 72, 0.08);
+  border-color: rgba(225, 29, 72, 0.25);
+}
+
+/* Pulsing upload indicator */
+@keyframes pulse-border {
+  0%, 100% { border-color: rgba(225, 29, 72, 0.4); box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.1); }
+  50% { border-color: rgba(225, 29, 72, 0.8); box-shadow: 0 0 0 8px rgba(225, 29, 72, 0); }
+}
+
+.drag-active {
+  animation: pulse-border 1.5s ease-in-out infinite;
+}
+
+/* Confidence bar animation */
+@keyframes fill-bar {
+  from { width: 0; }
+  to { width: var(--target-width); }
+}
+
+.confidence-bar {
+  animation: fill-bar 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Floating ambient orbs */
+@keyframes float-orb {
+  0%, 100% { transform: translateY(0) scale(1); opacity: 0.4; }
+  33% { transform: translateY(-20px) scale(1.05); opacity: 0.6; }
+  66% { transform: translateY(10px) scale(0.98); opacity: 0.35; }
+}
+
+.orb-animate {
+  animation: float-orb 8s ease-in-out infinite;
+}
+
+.orb-animate-slow {
+  animation: float-orb 12s ease-in-out infinite reverse;
 }

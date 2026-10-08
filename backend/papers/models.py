@@ -12,34 +12,25 @@ class Paper(models.Model):
     part_a_answer_count = models.IntegerField(null=True, blank=True)
     part_a_marks = models.IntegerField(null=True, blank=True)
     part_b_marks = models.IntegerField(null=True, blank=True)
+    structure_metadata = models.JSONField(default=dict, blank=True, null=True)
 
     def __str__(self):
         return f"{self.subject} - {self.year}"
 
-class Topic(models.Model):
-    name = models.CharField(max_length=100)
-    category = models.CharField(max_length=100, blank=True)
-
-    def __str__(self):
-        return self.name
 
 
 class Question(models.Model):
-    PART_CHOICES=[('A', 'Part A'), ('B', 'Part B')]
-    OPTION_CHOICES=[('a', 'a'), ('b', 'b')]
-   
     paper = models.ForeignKey(Paper, on_delete=models.CASCADE, related_name='questions')
     text = models.TextField()
     question_number = models.IntegerField()
-    part=models.CharField(max_length=1, choices=PART_CHOICES, blank=True)
-    option=models.CharField(max_length=1, choices=OPTION_CHOICES, blank=True, null=True)
-    marks=models.IntegerField(null=True, blank=True)
+    part = models.CharField(max_length=50, blank=True, default='A')
+    option = models.CharField(max_length=10, blank=True, null=True)
+    marks = models.IntegerField(null=True, blank=True)
     difficulty = models.CharField(
         max_length=10,
         choices=[('EASY', 'Easy'), ('MEDIUM', 'Medium'), ('HARD', 'Hard')],
         blank=True
     )
-    topic = models.ForeignKey(Topic, on_delete=models.SET_NULL, null=True, blank=True, related_name='questions')
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
